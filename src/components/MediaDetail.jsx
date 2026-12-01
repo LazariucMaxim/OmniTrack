@@ -10,8 +10,12 @@ import {
   FolderPlus,
   Layers,
   Infinity as InfinityIcon,
+  Pencil,
+  Trash2,
+  X,
 } from 'lucide-react';
 import StarRating from './StarRating';
+import { CATEGORIES, INITIAL_MEDIA } from '../data/mockData';
 import { generatePosterUrl } from '../utils/posterGenerator';
 
 const STATUS_ACTIONS = [
@@ -34,6 +38,8 @@ export default function MediaDetail({
   onRate,
   onToggleShelf,
   onUpdatePauseReason,
+  onUpdateMedia,
+  onDeleteMedia,
 }) {
   const [selectedSeason, setSelectedSeason] = useState(
     item.progress.season || 1,
@@ -41,11 +47,121 @@ export default function MediaDetail({
   const [customHours, setCustomHours] = useState(
     String(item.progress.current || 0),
   );
+  const [isEditing, setIsEditing] = useState(false);
+
+  const [editTitle, setEditTitle] = useState(item.title);
+  const [editCategory, setEditCategory] = useState(item.category);
+  const [editYear, setEditYear] = useState(String(item.year || 2026));
+  const [editDuration, setEditDuration] = useState(item.duration || '');
+  const [editTotal, setEditTotal] = useState(
+    item.progress.total !== null ? String(item.progress.total) : '',
+  );
+  const [editDirector, setEditDirector] = useState(item.director || '');
+  const [editCast, setEditCast] = useState((item.cast || []).join(', '));
+  const [editGenres, setEditGenres] = useState((item.genres || []).join(', '));
+  const [editPosterUrl, setEditPosterUrl] = useState(item.posterUrl || '');
+  const [editSynopsis, setEditSynopsis] = useState(item.synopsis || '');
 
   useEffect(() => {
     setSelectedSeason(item.progress.season || 1);
     setCustomHours(String(item.progress.current || 0));
+    setIsEditing(false);
   }, [item.id, item.progress.season, item.progress.current]);
+
+  const isUserAdded =
+    Boolean(item.isCustom) || !INITIAL_MEDIA.some((m) => m.id === item.id);
+
+  const openEditModal = () => {
+    setEditTitle(item.title);
+    setEditCategory(item.category);
+    setEditYear(String(item.year || 2026));
+    setEditDuration(item.duration || '');
+    setEditTotal(
+      item.progress.total !== null ? String(item.progress.total) : '',
+    );
+    setEditDirector(item.director || '');
+    setEditCast((item.cast || []).join(', '));
+    setEditGenres((item.genres || []).join(', '));
+    setEditPosterUrl(item.posterUrl || '');
+    setEditSynopsis(item.synopsis || '');
+    setIsEditing(true);
+  };
+
+  const handleEditSubmit = (e) => {
+    e.preventDefault();
+    const cleanTitle = editTitle.trim();
+    if (!cleanTitle) return;
+
+    const isNextGame = editCategory === 'games';
+    const parsedTotal = isNextGame
+      ? null
+      : Math.max(1, parseInt(editTotal, 10) || item.progress.total || 1);
+
+    const nextUnit =
+      editCategory === 'games'
+        ? 'hr.'
+        : editCategory === 'books'
+          ? 'ch.'
+          : editCategory === 'movies'
+            ? 'min.'
+            : 'ep.';
+
+    const nextCurrent =
+      parsedTotal !== null
+        ? Math.min(item.progress.current, parsedTotal)
+        : item.progress.current;
+
+    const totalChanged = parsedTotal !== item.progress.total;
+    const isNextEpisodic =
+      editCategory === 'series' || editCategory === 'anime';
+
+    const nextProgress = {
+      ...item.progress,
+      current: nextCurrent,
+      total: parsedTotal,
+      unit: nextUnit,
+      ...(isNextEpisodic
+        ? {
+            season: item.progress.season || 1,
+            episode: Math.max(1, nextCurrent || 1),
+            episodesPerSeason:
+              !totalChanged && Array.isArray(item.progress.episodesPerSeason)
+                ? item.progress.episodesPerSeason
+                : [parsedTotal],
+          }
+        : {
+            season: undefined,
+            episode: undefined,
+            episodesPerSeason: undefined,
+          }),
+    };
+
+    const cleanPosterUrl = editPosterUrl.trim();
+    const nextPoster =
+      cleanPosterUrl || generatePosterUrl(cleanTitle, editCategory);
+
+    onUpdateMedia?.({
+      ...item,
+      title: cleanTitle,
+      category: editCategory,
+      year: parseInt(editYear, 10) || item.year,
+      duration: editDuration.trim() || item.duration,
+      director: editDirector.trim(),
+      cast: editCast
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+      genres: editGenres
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+      synopsis: editSynopsis.trim(),
+      posterUrl: cleanPosterUrl,
+      poster: nextPoster,
+      progress: nextProgress,
+    });
+    setIsEditing(false);
+  };
 
   const relatedItems = (item.relatedIds || [])
     .map((relId) => allMedia.find((m) => m.id === relId && !m.hidden))
@@ -57,7 +173,6 @@ export default function MediaDetail({
   const isBook = item.category === 'books';
   const isGame = item.category === 'games';
 
-  // Calculate episode offset for selected season
   const seasonOffset = isEpisodic
     ? item.progress.episodesPerSeason
         .slice(0, selectedSeason - 1)
@@ -90,14 +205,38 @@ export default function MediaDetail({
 
   return (
     <div className="space-y-6">
-      {/* Top Back Bar */}
-      <button
-        onClick={onBack}
-        className="inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white transition-colors"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        Back to Library
-      </button>
+      {/* Top Action Bar */}
+      <div className="flex items-center justify-between gap-4 flex-wrap">
+        <button
+          onClick={onBack}
+          className="inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Back to Library
+        </button>
+
+        {isUserAdded && (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={openEditModal}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#151924] hover:bg-slate-800 border border-slate-800 text-xs font-semibold text-slate-200 transition-colors"
+            >
+              <Pencil className="w-3.5 h-3.5 text-indigo-400" />
+              Edit Details
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onDeleteMedia?.(item.id)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#151924] hover:bg-rose-500/15 border border-slate-800 hover:border-rose-500/40 text-xs font-semibold text-rose-400 transition-colors"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              Delete
+            </button>
+          </div>
+        )}
+      </div>
 
       {/* Hero Banner */}
       <div className="relative rounded-2xl overflow-hidden border border-slate-800/90 bg-[#131722]">
@@ -506,6 +645,198 @@ export default function MediaDetail({
           )}
         </div>
       </div>
+
+      {/* Edit Media Details Modal */}
+      {isUserAdded && isEditing && (
+        <div
+          onClick={() => setIsEditing(false)}
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-[#131722] border border-slate-800 p-6 shadow-2xl space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-white">
+                Edit Media Details
+              </h2>
+              <button
+                type="button"
+                onClick={() => setIsEditing(false)}
+                className="p-1 text-slate-400 hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleEditSubmit} className="space-y-3.5 text-xs">
+              <div>
+                <label className="block font-medium text-slate-400 mb-1">
+                  Title
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg bg-[#181d2b] border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-medium text-slate-400 mb-1">
+                    Category
+                  </label>
+                  <select
+                    value={editCategory}
+                    onChange={(e) => setEditCategory(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg bg-[#181d2b] border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"
+                  >
+                    {CATEGORIES.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-medium text-slate-400 mb-1">
+                    Release Year
+                  </label>
+                  <input
+                    type="number"
+                    value={editYear}
+                    onChange={(e) => setEditYear(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg bg-[#181d2b] border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-medium text-slate-400 mb-1">
+                    Duration / Format
+                  </label>
+                  <input
+                    type="text"
+                    value={editDuration}
+                    onChange={(e) => setEditDuration(e.target.value)}
+                    placeholder="e.g. 2h 15m or 2 Seasons"
+                    className="w-full px-3 py-2 rounded-lg bg-[#181d2b] border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+
+                {editCategory !== 'games' && (
+                  <div>
+                    <label className="block font-medium text-slate-400 mb-1">
+                      Total{' '}
+                      {editCategory === 'books'
+                        ? 'Chapters'
+                        : editCategory === 'movies'
+                          ? 'Minutes'
+                          : 'Episodes'}
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      value={editTotal}
+                      onChange={(e) => setEditTotal(e.target.value)}
+                      className="w-full px-3 py-2 rounded-lg bg-[#181d2b] border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-medium text-slate-400 mb-1">
+                    {editCategory === 'books'
+                      ? 'Author'
+                      : editCategory === 'games'
+                        ? 'Studio'
+                        : 'Director'}
+                  </label>
+                  <input
+                    type="text"
+                    value={editDirector}
+                    onChange={(e) => setEditDirector(e.target.value)}
+                    className="w-full px-3 py-2 rounded-lg bg-[#181d2b] border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-medium text-slate-400 mb-1">
+                    Genres (comma-separated)
+                  </label>
+                  <input
+                    type="text"
+                    value={editGenres}
+                    onChange={(e) => setEditGenres(e.target.value)}
+                    placeholder="Sci-Fi, Thriller"
+                    className="w-full px-3 py-2 rounded-lg bg-[#181d2b] border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-medium text-slate-400 mb-1">
+                  {editCategory === 'books' ? 'Characters' : 'Cast'}{' '}
+                  (comma-separated)
+                </label>
+                <input
+                  type="text"
+                  value={editCast}
+                  onChange={(e) => setEditCast(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg bg-[#181d2b] border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block font-medium text-slate-400 mb-1">
+                  Custom Poster URL (optional)
+                </label>
+                <input
+                  type="url"
+                  value={editPosterUrl}
+                  onChange={(e) => setEditPosterUrl(e.target.value)}
+                  placeholder="https://..."
+                  className="w-full px-3 py-2 rounded-lg bg-[#181d2b] border border-slate-700 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block font-medium text-slate-400 mb-1">
+                  Synopsis
+                </label>
+                <textarea
+                  rows={3}
+                  value={editSynopsis}
+                  onChange={(e) => setEditSynopsis(e.target.value)}
+                  className="w-full px-3 py-2 rounded-lg bg-[#181d2b] border border-slate-700 text-sm text-white focus:outline-none focus:border-indigo-500 resize-none"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsEditing(false)}
+                  className="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold"
+                >
+                  Save Changes
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

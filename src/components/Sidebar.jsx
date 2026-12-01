@@ -13,6 +13,9 @@ import {
   X,
   RotateCcw,
   LogIn,
+  Pencil,
+  Trash2,
+  Check,
 } from 'lucide-react';
 import { CATEGORIES } from '../data/mockData';
 
@@ -25,23 +28,27 @@ const CATEGORY_ICONS = {
 };
 
 export default function Sidebar({
-  activeView,
-  onSelectView,
-  media,
-  shelves,
-  currentUser,
-  onOpenAuth,
-  onCreateShelf,
-  onResetDemo,
-  mobileOpen,
-  onCloseMobile,
-}) {
+                                  activeView,
+                                  onSelectView,
+                                  media,
+                                  shelves,
+                                  currentUser,
+                                  onOpenAuth,
+                                  onCreateShelf,
+                                  onRenameShelf,
+                                  onDeleteShelf,
+                                  onResetDemo,
+                                  mobileOpen,
+                                  onCloseMobile,
+                                }) {
   const [isAddingShelf, setIsAddingShelf] = useState(false);
   const [newShelfName, setNewShelfName] = useState('');
+  const [editingShelfId, setEditingShelfId] = useState(null);
+  const [editShelfDraft, setEditShelfDraft] = useState('');
 
   const visibleMedia = media.filter((m) => !m.hidden);
   const unfinishedCount = visibleMedia.filter(
-    (m) => m.status === 'in_progress' || m.status === 'on_hold',
+    (m) => m.status === 'in_progress' || m.status === 'on_hold'
   ).length;
 
   const handleShelfSubmit = (e) => {
@@ -51,6 +58,21 @@ export default function Sidebar({
     onCreateShelf(trimmed);
     setNewShelfName('');
     setIsAddingShelf(false);
+  };
+
+  const startEditingShelf = (e, shelf) => {
+    e.stopPropagation();
+    setEditingShelfId(shelf.id);
+    setEditShelfDraft(shelf.name);
+  };
+
+  const handleRenameSubmit = (e, shelfId) => {
+    e.preventDefault();
+    const trimmed = editShelfDraft.trim();
+    if (trimmed) {
+      onRenameShelf?.(shelfId, trimmed);
+    }
+    setEditingShelfId(null);
   };
 
   const navItemClass = (id) =>
@@ -88,9 +110,7 @@ export default function Sidebar({
             <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white shadow-md shadow-indigo-600/30">
               O
             </div>
-            <span className="text-lg font-bold tracking-tight text-white">
-              OmniTrack
-            </span>
+            <span className="text-lg font-bold tracking-tight text-white">OmniTrack</span>
           </button>
           <button
             onClick={onCloseMobile}
@@ -103,10 +123,7 @@ export default function Sidebar({
         <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
           {/* Primary Navigation */}
           <nav className="space-y-1">
-            <button
-              onClick={() => handleSelect('all')}
-              className={navItemClass('all')}
-            >
+            <button onClick={() => handleSelect('all')} className={navItemClass('all')}>
               <span className="flex items-center gap-3">
                 <LayoutGrid className="w-4 h-4" />
                 {currentUser ? 'My Library' : 'Explore Catalog'}
@@ -116,10 +133,7 @@ export default function Sidebar({
               </span>
             </button>
 
-            <button
-              onClick={() => handleSelect('stats')}
-              className={navItemClass('stats')}
-            >
+            <button onClick={() => handleSelect('stats')} className={navItemClass('stats')}>
               <span className="flex items-center gap-3">
                 <BarChart3 className="w-4 h-4" />
                 Quick Stats
@@ -160,9 +174,7 @@ export default function Sidebar({
             <div className="space-y-1">
               {CATEGORIES.map((cat) => {
                 const Icon = CATEGORY_ICONS[cat.id];
-                const count = visibleMedia.filter(
-                  (m) => m.category === cat.id,
-                ).length;
+                const count = visibleMedia.filter((m) => m.category === cat.id).length;
                 const viewId = `cat:${cat.id}`;
                 return (
                   <button
@@ -215,41 +227,109 @@ export default function Sidebar({
               {shelves.length > 0 ? (
                 <div className="space-y-1">
                   {shelves.map((shelf) => {
-                    const count = visibleMedia.filter((m) =>
-                      m.shelves.includes(shelf.id),
-                    ).length;
+                    const count = visibleMedia.filter((m) => m.shelves.includes(shelf.id)).length;
                     const viewId = `shelf:${shelf.id}`;
-                    return (
-                      <button
-                        key={shelf.id}
-                        onClick={() => handleSelect(viewId)}
-                        className={navItemClass(viewId)}
-                      >
-                        <span className="flex items-center gap-2.5 truncate">
-                          <span
-                            className="w-2.5 h-2.5 rounded-full shrink-0"
-                            style={{ backgroundColor: shelf.color }}
+                    const isEditing = editingShelfId === shelf.id;
+                    const isActive = activeView === viewId;
+
+                    if (isEditing) {
+                      return (
+                        <form
+                          key={shelf.id}
+                          onSubmit={(e) => handleRenameSubmit(e, shelf.id)}
+                          className="px-2 py-1 flex items-center gap-1"
+                        >
+                          <input
+                            type="text"
+                            autoFocus
+                            value={editShelfDraft}
+                            onChange={(e) => setEditShelfDraft(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Escape') setEditingShelfId(null);
+                            }}
+                            className="flex-1 min-w-0 px-2 py-1 text-xs rounded-md bg-[#181d2b] border border-indigo-500 text-white focus:outline-none"
                           />
-                          <span className="truncate">{shelf.name}</span>
-                        </span>
-                        <span className="text-xs text-slate-500">{count}</span>
-                      </button>
+                          <button
+                            type="submit"
+                            title="Save name"
+                            className="p-1 rounded bg-indigo-600 text-white hover:bg-indigo-500"
+                          >
+                            <Check className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEditingShelfId(null)}
+                            title="Cancel"
+                            className="p-1 rounded text-slate-400 hover:text-white"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </form>
+                      );
+                    }
+
+                    return (
+                      <div key={shelf.id} className="group relative flex items-center">
+                        <button
+                          onClick={() => handleSelect(viewId)}
+                          className={`${navItemClass(viewId)} group-hover:pr-14`}
+                        >
+                          <span className="flex items-center gap-2.5 truncate">
+                            <span
+                              className="w-2.5 h-2.5 rounded-full shrink-0"
+                              style={{ backgroundColor: shelf.color }}
+                            />
+                            <span className="truncate">{shelf.name}</span>
+                          </span>
+                          <span className="text-xs text-slate-500 group-hover:opacity-0 transition-opacity">
+                            {count}
+                          </span>
+                        </button>
+
+                        {/* Rename & Delete Shelf Actions */}
+                        <div className="absolute right-2 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <button
+                            type="button"
+                            onClick={(e) => startEditingShelf(e, shelf)}
+                            title="Rename shelf"
+                            className={`p-1 rounded transition-colors ${
+                              isActive
+                                ? 'text-indigo-200 hover:bg-indigo-500'
+                                : 'text-slate-400 hover:text-white hover:bg-slate-700'
+                            }`}
+                          >
+                            <Pencil className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onDeleteShelf?.(shelf.id);
+                            }}
+                            title="Delete shelf"
+                            className={`p-1 rounded transition-colors ${
+                              isActive
+                                ? 'text-indigo-200 hover:bg-rose-500 hover:text-white'
+                                : 'text-slate-400 hover:text-rose-400 hover:bg-slate-700'
+                            }`}
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </div>
                     );
                   })}
                 </div>
               ) : (
                 <div className="px-3 py-2 text-xs text-slate-500">
-                  No shelves yet. Click{' '}
-                  <span className="text-slate-300 font-semibold">+</span> to
+                  No shelves yet. Click <span className="text-slate-300 font-semibold">+</span> to
                   create your first list.
                 </div>
               )}
             </div>
           ) : (
             <div className="p-3 rounded-xl bg-[#151924] border border-slate-800/80 space-y-2">
-              <div className="text-xs font-semibold text-slate-300">
-                Personal Shelves
-              </div>
+              <div className="text-xs font-semibold text-slate-300">Personal Shelves</div>
               <p className="text-[11px] text-slate-500 leading-relaxed">
                 Sign in to create custom lists and track your progress.
               </p>

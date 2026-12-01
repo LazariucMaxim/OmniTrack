@@ -433,6 +433,7 @@ export default function App() {
                       onDropForever={handleDropForever}
                       onToggleShelf={handleToggleShelf}
                       onIncrementProgress={handleIncrementProgress}
+                      onUpdatePauseReason={handleUpdatePauseReason}
                       onOpenDetail={(mediaItem) =>
                         setSelectedMediaId(mediaItem.id)
                       }

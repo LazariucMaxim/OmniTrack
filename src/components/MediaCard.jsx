@@ -17,13 +17,19 @@ export default function MediaCard({
   onDropForever,
   onToggleShelf,
   onIncrementProgress,
+  onUpdatePauseReason,
   onOpenDetail,
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [askingPauseReason, setAskingPauseReason] = useState(false);
+  const [pauseDraft, setPauseDraft] = useState(item.pauseReason || '');
   const menuRef = useRef(null);
 
   useEffect(() => {
-    if (!menuOpen) return;
+    if (!menuOpen) {
+      setAskingPauseReason(false);
+      return;
+    }
     const handleClickOutside = (e) => {
       if (menuRef.current && !menuRef.current.contains(e.target)) {
         setMenuOpen(false);
@@ -61,6 +67,22 @@ export default function MediaCard({
     return '+15 min.';
   })();
 
+  const handleStatusSelect = (statusId) => {
+    onChangeStatus(item.id, statusId);
+    if (statusId === 'on_hold') {
+      setPauseDraft(item.pauseReason || '');
+      setAskingPauseReason(true);
+    } else {
+      setMenuOpen(false);
+    }
+  };
+
+  const handleSavePauseReason = (e) => {
+    e.preventDefault();
+    onUpdatePauseReason?.(item.id, pauseDraft.trim());
+    setMenuOpen(false);
+  };
+
   return (
     <div className="group flex flex-col">
       {/* Poster Container */}
@@ -90,7 +112,7 @@ export default function MediaCard({
           {item.score.toFixed(1)}
         </div>
 
-        {/* Status Pill (top-left if not recommended) */}
+        {/* Status Pill */}
         {item.status !== 'recommended' && (
           <div
             className={`absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wide backdrop-blur-sm pointer-events-none ${
@@ -107,7 +129,7 @@ export default function MediaCard({
           </div>
         )}
 
-        {/* 1-Click Action Buttons (+ and ✓) at Bottom-Right */}
+        {/* 1-Click Action Buttons (+ and ✓) */}
         <div
           ref={menuRef}
           className="absolute bottom-2.5 right-2.5 flex items-center gap-1.5 z-10"
@@ -144,66 +166,101 @@ export default function MediaCard({
           {menuOpen && (
             <div
               onClick={(e) => e.stopPropagation()}
-              className="absolute bottom-10 right-0 w-52 rounded-xl bg-[#161b28] border border-slate-700/90 shadow-2xl p-1.5 z-30 text-xs"
+              className="absolute bottom-10 right-0 w-56 rounded-xl bg-[#161b28] border border-slate-700/90 shadow-2xl p-2 z-30 text-xs"
             >
-              <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                Set Status
-              </div>
-              {QUICK_STATUS_OPTIONS.map((opt) => (
-                <button
-                  key={opt.id}
-                  onClick={() => {
-                    onChangeStatus(item.id, opt.id);
-                    setMenuOpen(false);
-                  }}
-                  className={`w-full text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between transition-colors ${
-                    item.status === opt.id
-                      ? 'bg-indigo-600/25 text-indigo-300 font-semibold'
-                      : 'text-slate-300 hover:bg-slate-800'
-                  }`}
+              {askingPauseReason ? (
+                <form
+                  onSubmit={handleSavePauseReason}
+                  className="space-y-2 p-1"
                 >
-                  <span>{opt.label}</span>
-                  {item.status === opt.id && <Check className="w-3.5 h-3.5" />}
-                </button>
-              ))}
+                  <div className="text-[11px] font-semibold text-amber-300">
+                    Pause reason (optional)
+                  </div>
+                  <input
+                    type="text"
+                    autoFocus
+                    value={pauseDraft}
+                    onChange={(e) => setPauseDraft(e.target.value)}
+                    placeholder="e.g. Waiting for next season..."
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-[#0f131d] border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500"
+                  />
+                  <div className="flex justify-end gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setMenuOpen(false)}
+                      className="px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300"
+                    >
+                      Skip
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-2.5 py-1 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold"
+                    >
+                      Save
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <>
+                  <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                    Set Status
+                  </div>
+                  {QUICK_STATUS_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.id}
+                      onClick={() => handleStatusSelect(opt.id)}
+                      className={`w-full text-left px-2 py-1.5 rounded-lg flex items-center justify-between transition-colors ${
+                        item.status === opt.id
+                          ? 'bg-indigo-600/25 text-indigo-300 font-semibold'
+                          : 'text-slate-300 hover:bg-slate-800'
+                      }`}
+                    >
+                      <span>{opt.label}</span>
+                      {item.status === opt.id && (
+                        <Check className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                  ))}
 
-              <button
-                onClick={() => {
-                  onDropForever(item.id);
-                  setMenuOpen(false);
-                }}
-                className="w-full text-left px-2.5 py-1.5 mt-0.5 rounded-lg text-rose-400 hover:bg-rose-500/15 flex items-center gap-2 transition-colors"
-              >
-                <Ban className="w-3.5 h-3.5" />
-                <span>Drop Forever (Hide)</span>
-              </button>
-
-              <div className="my-1 border-t border-slate-800" />
-              <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1">
-                <FolderPlus className="w-3 h-3" />
-                My Shelves
-              </div>
-              {shelves.map((shelf) => {
-                const inShelf = item.shelves.includes(shelf.id);
-                return (
                   <button
-                    key={shelf.id}
-                    onClick={() => onToggleShelf(item.id, shelf.id)}
-                    className="w-full text-left px-2.5 py-1.5 rounded-lg text-slate-300 hover:bg-slate-800 flex items-center justify-between transition-colors"
+                    onClick={() => {
+                      onDropForever(item.id);
+                      setMenuOpen(false);
+                    }}
+                    className="w-full text-left px-2 py-1.5 mt-0.5 rounded-lg text-rose-400 hover:bg-rose-500/15 flex items-center gap-2 transition-colors"
                   >
-                    <span className="flex items-center gap-2 truncate">
-                      <span
-                        className="w-2 h-2 rounded-full shrink-0"
-                        style={{ backgroundColor: shelf.color }}
-                      />
-                      <span className="truncate">{shelf.name}</span>
-                    </span>
-                    {inShelf && (
-                      <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    )}
+                    <Ban className="w-3.5 h-3.5" />
+                    <span>Drop Forever (Hide)</span>
                   </button>
-                );
-              })}
+
+                  <div className="my-1.5 border-t border-slate-800" />
+                  <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1">
+                    <FolderPlus className="w-3 h-3" />
+                    My Shelves
+                  </div>
+                  {shelves.map((shelf) => {
+                    const inShelf = item.shelves.includes(shelf.id);
+                    return (
+                      <button
+                        key={shelf.id}
+                        onClick={() => onToggleShelf(item.id, shelf.id)}
+                        className="w-full text-left px-2 py-1.5 rounded-lg text-slate-300 hover:bg-slate-800 flex items-center justify-between transition-colors"
+                      >
+                        <span className="flex items-center gap-2 truncate">
+                          <span
+                            className="w-2 h-2 rounded-full shrink-0"
+                            style={{ backgroundColor: shelf.color }}
+                          />
+                          <span className="truncate">{shelf.name}</span>
+                        </span>
+                        {inShelf && (
+                          <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </>
+              )}
             </div>
           )}
         </div>
@@ -219,7 +276,6 @@ export default function MediaCard({
           {item.title}
         </button>
 
-        {/* Progress Bar (hidden for unlimited games) */}
         {percent !== null && (
           <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
             <div
@@ -231,7 +287,6 @@ export default function MediaCard({
           </div>
         )}
 
-        {/* Progress Counter & Quick +1 Step Button */}
         <div className="flex items-center justify-between gap-2 pt-0.5">
           <span className="text-[11px] text-slate-400 truncate">
             {progressText}

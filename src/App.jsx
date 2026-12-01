@@ -18,6 +18,7 @@ import UnfinishedHub from './components/UnfinishedHub';
 import CommunityView from './components/CommunityView';
 import QuickStatsView from './components/QuickStatsView';
 import PopularListsSection from './components/PopularListsSection';
+import UserProfileView from './components/UserProfileView';
 import AuthModal, { DEMO_ACCOUNTS } from './components/AuthModal';
 import {
   buildCleanCatalogMedia,
@@ -26,6 +27,7 @@ import {
   getPresetLibraryForUser,
   INITIAL_MEDIA,
   INITIAL_SHELVES,
+  PUBLIC_USERS,
   STATUS_FILTERS,
 } from './data/mockData';
 
@@ -33,6 +35,15 @@ const STORAGE_KEYS = {
   posts: 'omnitrack_posts_v2',
   user: 'omnitrack_user_v2',
   userStatePrefix: 'omnitrack_lib_v2_',
+  followingByUser: 'omnitrack_following_by_user_v1',
+};
+
+const DEFAULT_FOLLOWING_BY_USER = {
+  'usr-1': ['Alex Mercer'],
+  'usr-2': ['Elena Rostova', 'Marcus Vance'],
+  'usr-3': ['Alex Mercer', 'Sarah Chen'],
+  'usr-4': ['Alex Mercer', 'Elena Rostova'],
+  'usr-5': ['Marcus Vance'],
 };
 
 const SHELF_COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#06b6d4'];
@@ -50,7 +61,10 @@ function getInitialUserLibrary(user) {
   if (!user) {
     return { media: buildCleanCatalogMedia(), shelves: [] };
   }
-  const saved = loadFromStorage(`${STORAGE_KEYS.userStatePrefix}${user.id}`, null);
+  const saved = loadFromStorage(
+    `${STORAGE_KEYS.userStatePrefix}${user.id}`,
+    null,
+  );
   if (saved && Array.isArray(saved.media) && Array.isArray(saved.shelves)) {
     return saved;
   }
@@ -73,15 +87,28 @@ function computeSeasonEpisode(totalWatched, episodesPerSeason) {
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState(() =>
-    loadFromStorage(STORAGE_KEYS.user, DEMO_ACCOUNTS[0])
+    loadFromStorage(STORAGE_KEYS.user, DEMO_ACCOUNTS[0]),
   );
 
   const initialLib = useMemo(() => getInitialUserLibrary(currentUser), []);
   const [media, setMedia] = useState(initialLib.media);
   const [shelves, setShelves] = useState(initialLib.shelves);
-  const [posts, setPosts] = useState(() => loadFromStorage(STORAGE_KEYS.posts, COMMUNITY_POSTS));
+  const [posts, setPosts] = useState(() =>
+    loadFromStorage(STORAGE_KEYS.posts, COMMUNITY_POSTS),
+  );
+  const [followingByUser, setFollowingByUser] = useState(() => {
+    const saved = loadFromStorage(STORAGE_KEYS.followingByUser, null);
+    return saved && typeof saved === 'object' ? saved : DEFAULT_FOLLOWING_BY_USER;
+  });
+
+  const followedAuthors = useMemo(() => {
+    if (!currentUser?.id) return [];
+    const list = followingByUser[currentUser.id];
+    return Array.isArray(list) ? list : [];
+  }, [followingByUser, currentUser]);
 
   const [activeView, setActiveView] = useState('all');
+  const [previousView, setPreviousView] = useState('community');
   const [statusFilter, setStatusFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -97,7 +124,7 @@ export default function App() {
     if (currentUser) {
       localStorage.setItem(
         `${STORAGE_KEYS.userStatePrefix}${currentUser.id}`,
-        JSON.stringify({ media, shelves })
+        JSON.stringify({ media, shelves }),
       );
     }
   }, [currentUser, media, shelves]);
@@ -105,6 +132,13 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.posts, JSON.stringify(posts));
   }, [posts]);
+
+  useEffect(() => {
+    localStorage.setItem(
+      STORAGE_KEYS.followingByUser,
+      JSON.stringify(followingByUser),
+    );
+  }, [followingByUser]);
 
   useEffect(() => {
     if (!profileMenuOpen) return;
@@ -121,10 +155,60 @@ export default function App() {
     setAuthPrompt({ reason, onSuccess });
   };
 
-  const requireAuth = (reason = 'Sign in to manage your personal lists.', onSuccess = null) => {
+  const requireAuth = (
+    reason = 'Sign in to manage your personal lists.',
+    onSuccess = null,
+  ) => {
     if (currentUser) return true;
     openAuthModal(reason, onSuccess);
     return false;
+  };
+
+  const handleOpenProfile = (userId) => {
+    if (!userId) return;
+    if (!activeView.startsWith('profile:')) {
+      setPreviousView(activeView);
+    }
+    setSelectedMediaId(null);
+    setActiveView(`profile:${userId}`);
+  };
+
+  const applyFollowToggleForUser = (userId, authorName) => {
+    if (!userId || !authorName) return null;
+    setFollowingByUser((prev) => {
+      const base =
+        prev && typeof prev === 'object' ? prev : DEFAULT_FOLLOWING_BY_USER;
+      const currentList = Array.isArray(base[userId]) ? base[userId] : [];
+      const alreadyFollowing = currentList.includes(authorName);
+      const nextList = alreadyFollowing
+        ? currentList.filter((a) => a !== authorName)
+        : [...currentList, authorName];
+
+      setUndoToast({
+        message: alreadyFollowing
+          ? `Unfollowed ${authorName}`
+          : `Following ${authorName}`,
+        snapshot: null,
+      });
+
+      return {
+        ...base,
+        [userId]: nextList,
+      };
+    });
+    return null;
+  };
+
+  const handleToggleFollow = (authorName) => {
+    if (!authorName) return;
+    if (!currentUser) {
+      openAuthModal(
+        `Guests cannot follow users. Sign in to follow ${authorName}.`,
+        ({ user }) => applyFollowToggleForUser(user.id, authorName),
+      );
+      return;
+    }
+    applyFollowToggleForUser(currentUser.id, authorName);
   };
 
   const handleResetDemo = () => {
@@ -137,6 +221,7 @@ export default function App() {
     setMedia(INITIAL_MEDIA);
     setShelves(INITIAL_SHELVES);
     setPosts(COMMUNITY_POSTS);
+    setFollowingByUser(DEFAULT_FOLLOWING_BY_USER);
     setSelectedMediaId(null);
     setActiveView('all');
     setStatusFilter('all');
@@ -183,8 +268,34 @@ export default function App() {
 
   const selectedMedia = useMemo(
     () => media.find((m) => m.id === selectedMediaId) || null,
-    [media, selectedMediaId]
+    [media, selectedMediaId],
   );
+
+  const viewedProfile = useMemo(() => {
+    if (!activeView.startsWith('profile:')) return null;
+    const profileId = activeView.replace('profile:', '');
+    const userMeta =
+      (currentUser?.id === profileId ? currentUser : null) ||
+      PUBLIC_USERS.find((u) => u.id === profileId) ||
+      null;
+
+    if (!userMeta) return null;
+
+    if (currentUser?.id === profileId) {
+      return {
+        user: userMeta,
+        media,
+        shelves,
+      };
+    }
+
+    const lib = getInitialUserLibrary(userMeta);
+    return {
+      user: userMeta,
+      media: lib.media,
+      shelves: lib.shelves,
+    };
+  }, [activeView, currentUser, media, shelves]);
 
   const handleCreateShelf = (name) => {
     if (!requireAuth('Sign in to create personal shelves.')) return;
@@ -195,7 +306,7 @@ export default function App() {
   const handleRenameShelf = (shelfId, nextName) => {
     if (!requireAuth('Sign in to rename shelves.')) return;
     setShelves((prev) =>
-      prev.map((s) => (s.id === shelfId ? { ...s, name: nextName } : s))
+      prev.map((s) => (s.id === shelfId ? { ...s, name: nextName } : s)),
     );
   };
 
@@ -213,8 +324,8 @@ export default function App() {
       prev.map((item) =>
         item.shelves.includes(shelfId)
           ? { ...item, shelves: item.shelves.filter((id) => id !== shelfId) }
-          : item
-      )
+          : item,
+      ),
     );
 
     if (activeView === `shelf:${shelfId}`) {
@@ -227,10 +338,11 @@ export default function App() {
         setShelves((prev) => [...prev, deletedShelf]);
         setMedia((prev) =>
           prev.map((item) =>
-            affectedMediaIds.includes(item.id) && !item.shelves.includes(shelfId)
+            affectedMediaIds.includes(item.id) &&
+            !item.shelves.includes(shelfId)
               ? { ...item, shelves: [...item.shelves, shelfId] }
-              : item
-          )
+              : item,
+          ),
         );
       },
     });
@@ -238,25 +350,33 @@ export default function App() {
 
   const handleSaveListAsShelf = (list) => {
     if (
-      !requireAuth(`Sign in to save "${list.title}" to My Shelves.`, ({ media: mList, shelves: sList }) => {
-        const existing = sList.find((s) => s.name.toLowerCase() === list.title.toLowerCase());
-        if (existing) return { media: mList, shelves: sList };
-        const newShelfId = `shelf-${Date.now()}`;
-        const color = SHELF_COLORS[sList.length % SHELF_COLORS.length];
-        return {
-          shelves: [...sList, { id: newShelfId, name: list.title, color }],
-          media: mList.map((item) =>
-            list.mediaIds.includes(item.id)
-              ? { ...item, shelves: [...item.shelves, newShelfId] }
-              : item
-          ),
-        };
-      })
+      !requireAuth(
+        `Sign in to save "${list.title}" to My Shelves.`,
+        ({ media: mList, shelves: sList }) => {
+          const existing = sList.find(
+            (s) => s.name.toLowerCase() === list.title.toLowerCase(),
+          );
+          if (existing) return { media: mList, shelves: sList };
+          const newShelfId = `shelf-${Date.now()}`;
+          const color =
+            list.color || SHELF_COLORS[sList.length % SHELF_COLORS.length];
+          return {
+            shelves: [...sList, { id: newShelfId, name: list.title, color }],
+            media: mList.map((item) =>
+              list.mediaIds.includes(item.id)
+                ? { ...item, shelves: [...item.shelves, newShelfId] }
+                : item,
+            ),
+          };
+        },
+      )
     ) {
       return;
     }
 
-    const existing = shelves.find((s) => s.name.toLowerCase() === list.title.toLowerCase());
+    const existing = shelves.find(
+      (s) => s.name.toLowerCase() === list.title.toLowerCase(),
+    );
     if (existing) {
       setActiveView(`shelf:${existing.id}`);
       setStatusFilter('all');
@@ -264,36 +384,49 @@ export default function App() {
     }
 
     const newShelfId = `shelf-${Date.now()}`;
-    const color = SHELF_COLORS[shelves.length % SHELF_COLORS.length];
-    setShelves((prev) => [...prev, { id: newShelfId, name: list.title, color }]);
+    const color =
+      list.color || SHELF_COLORS[shelves.length % SHELF_COLORS.length];
+    setShelves((prev) => [
+      ...prev,
+      { id: newShelfId, name: list.title, color },
+    ]);
     setMedia((prev) =>
       prev.map((item) =>
         list.mediaIds.includes(item.id) && !item.shelves.includes(newShelfId)
           ? { ...item, shelves: [...item.shelves, newShelfId] }
-          : item
-      )
+          : item,
+      ),
     );
-    setUndoToast({ message: `Saved "${list.title}" to My Shelves`, snapshot: null });
+    setUndoToast({
+      message: `Saved "${list.title}" to My Shelves`,
+      snapshot: null,
+    });
   };
 
   const handleComplete = (id) => {
     const target = media.find((m) => m.id === id);
     if (!target) return;
     if (
-      !requireAuth(`Sign in to mark "${target.title}" as completed.`, ({ media: mList, shelves: sList }) => ({
-        shelves: sList,
-        media: mList.map((item) => {
-          if (item.id !== id) return item;
-          const nextCurrent = item.progress.total ?? item.progress.current;
-          const se = computeSeasonEpisode(nextCurrent, item.progress.episodesPerSeason);
-          return {
-            ...item,
-            hidden: false,
-            status: 'completed',
-            progress: { ...item.progress, ...se, current: nextCurrent },
-          };
+      !requireAuth(
+        `Sign in to mark "${target.title}" as completed.`,
+        ({ media: mList, shelves: sList }) => ({
+          shelves: sList,
+          media: mList.map((item) => {
+            if (item.id !== id) return item;
+            const nextCurrent = item.progress.total ?? item.progress.current;
+            const se = computeSeasonEpisode(
+              nextCurrent,
+              item.progress.episodesPerSeason,
+            );
+            return {
+              ...item,
+              hidden: false,
+              status: 'completed',
+              progress: { ...item.progress, ...se, current: nextCurrent },
+            };
+          }),
         }),
-      }))
+      )
     ) {
       return;
     }
@@ -304,37 +437,54 @@ export default function App() {
       prev.map((item) => {
         if (item.id !== id) return item;
         const nextCurrent = item.progress.total ?? item.progress.current;
-        const se = computeSeasonEpisode(nextCurrent, item.progress.episodesPerSeason);
+        const se = computeSeasonEpisode(
+          nextCurrent,
+          item.progress.episodesPerSeason,
+        );
         return {
           ...item,
           hidden: false,
           status: 'completed',
           progress: { ...item.progress, ...se, current: nextCurrent },
         };
-      })
+      }),
     );
-    setUndoToast({ message: `Marked "${target.title}" as Completed`, snapshot });
+    setUndoToast({
+      message: `Marked "${target.title}" as Completed`,
+      snapshot,
+    });
   };
 
   const handleChangeStatus = (id, nextStatus) => {
     const target = media.find((m) => m.id === id);
     const titleLabel = target ? `"${target.title}"` : 'this title';
     if (
-      !requireAuth(`Sign in to add ${titleLabel} to your list.`, ({ media: mList, shelves: sList }) => ({
-        shelves: sList,
-        media: mList.map((item) =>
-          item.id === id ? { ...item, hidden: false, status: nextStatus } : item
-        ),
-      }))
+      !requireAuth(
+        `Sign in to add ${titleLabel} to your list.`,
+        ({ media: mList, shelves: sList }) => ({
+          shelves: sList,
+          media: mList.map((item) =>
+            item.id === id
+              ? { ...item, hidden: false, status: nextStatus }
+              : item,
+          ),
+        }),
+      )
     ) {
       return;
     }
 
     setMedia((prev) =>
       prev.map((item) =>
-        item.id === id ? { ...item, hidden: false, status: nextStatus } : item
-      )
+        item.id === id ? { ...item, hidden: false, status: nextStatus } : item,
+      ),
     );
+    if (target) {
+      setUndoToast({
+        message: `Added "${target.title}" to ${nextStatus.replace('_', ' ')}`,
+        snapshot: null,
+      });
+    }
   };
 
   const handleDropForever = (id) => {
@@ -345,8 +495,8 @@ export default function App() {
     const snapshot = { ...target, progress: { ...target.progress } };
     setMedia((prev) =>
       prev.map((item) =>
-        item.id === id ? { ...item, status: 'dropped', hidden: true } : item
-      )
+        item.id === id ? { ...item, status: 'dropped', hidden: true } : item,
+      ),
     );
     if (selectedMediaId === id) setSelectedMediaId(null);
     setUndoToast({ message: `Hidden "${target.title}" forever`, snapshot });
@@ -360,7 +510,9 @@ export default function App() {
     }
     if (!undoToast?.snapshot) return;
     const restored = undoToast.snapshot;
-    setMedia((prev) => prev.map((item) => (item.id === restored.id ? restored : item)));
+    setMedia((prev) =>
+      prev.map((item) => (item.id === restored.id ? restored : item)),
+    );
     setUndoToast(null);
   };
 
@@ -376,7 +528,7 @@ export default function App() {
             ? item.shelves.filter((s) => s !== shelfId)
             : [...item.shelves, shelfId],
         };
-      })
+      }),
     );
   };
 
@@ -390,7 +542,8 @@ export default function App() {
           return {
             ...item,
             status:
-              nextValue > 0 && (item.status === 'recommended' || item.status === 'planning')
+              nextValue > 0 &&
+              (item.status === 'recommended' || item.status === 'planning')
                 ? 'in_progress'
                 : item.status,
             progress: { ...item.progress, current: nextValue },
@@ -398,7 +551,10 @@ export default function App() {
         }
 
         const clamped = Math.max(0, Math.min(item.progress.total, nextValue));
-        const se = computeSeasonEpisode(clamped, item.progress.episodesPerSeason);
+        const se = computeSeasonEpisode(
+          clamped,
+          item.progress.episodesPerSeason,
+        );
         const finished = clamped >= item.progress.total;
 
         let nextStatus = item.status;
@@ -420,7 +576,7 @@ export default function App() {
           status: nextStatus,
           progress: { ...item.progress, ...se, current: clamped },
         };
-      })
+      }),
     );
   };
 
@@ -435,14 +591,18 @@ export default function App() {
   const handleRate = (id, rating) => {
     if (!requireAuth('Sign in to rate titles.')) return;
     setMedia((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, userRating: rating } : item))
+      prev.map((item) =>
+        item.id === id ? { ...item, userRating: rating } : item,
+      ),
     );
   };
 
   const handleUpdatePauseReason = (id, reason) => {
     if (!requireAuth('Sign in to save pause notes.')) return;
     setMedia((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, pauseReason: reason } : item))
+      prev.map((item) =>
+        item.id === id ? { ...item, pauseReason: reason } : item,
+      ),
     );
   };
 
@@ -453,7 +613,9 @@ export default function App() {
 
   const handleUpdateMedia = (updatedItem) => {
     if (!requireAuth('Sign in to edit media details.')) return;
-    setMedia((prev) => prev.map((item) => (item.id === updatedItem.id ? updatedItem : item)));
+    setMedia((prev) =>
+      prev.map((item) => (item.id === updatedItem.id ? updatedItem : item)),
+    );
     setUndoToast({ message: `Updated "${updatedItem.title}"`, snapshot: null });
   };
 
@@ -489,8 +651,8 @@ export default function App() {
             likedByMe: !p.likedByMe,
             likes: p.likedByMe ? p.likes - 1 : p.likes + 1,
           }
-          : p
-      )
+          : p,
+      ),
     );
   };
 
@@ -503,11 +665,16 @@ export default function App() {
             ...p,
             replies: [
               ...p.replies,
-              { id: `rep-${Date.now()}`, author: currentUser.name, time: 'Just now', text },
+              {
+                id: `rep-${Date.now()}`,
+                author: currentUser.name,
+                time: 'Just now',
+                text,
+              },
             ],
           }
-          : p
-      )
+          : p,
+      ),
     );
   };
 
@@ -530,7 +697,8 @@ export default function App() {
   };
 
   const viewTitle = useMemo(() => {
-    if (activeView === 'all') return currentUser ? `${currentUser.name}'s Library` : 'Explore Catalog';
+    if (activeView === 'all')
+      return currentUser ? `${currentUser.name}'s Library` : 'Explore Catalog';
     if (activeView.startsWith('cat:')) {
       const catId = activeView.replace('cat:', '');
       return CATEGORIES.find((c) => c.id === catId)?.label || 'Category';
@@ -544,19 +712,23 @@ export default function App() {
 
   const inProgressItems = useMemo(
     () => media.filter((m) => !m.hidden && m.status === 'in_progress'),
-    [media]
+    [media],
   );
 
   const filteredMedia = useMemo(() => {
     return media.filter((item) => {
       if (item.hidden) return false;
-      if (searchQuery && !item.title.toLowerCase().includes(searchQuery.toLowerCase())) {
+      if (
+        searchQuery &&
+        !item.title.toLowerCase().includes(searchQuery.toLowerCase())
+      ) {
         return false;
       }
       if (activeView.startsWith('cat:')) {
         if (item.category !== activeView.replace('cat:', '')) return false;
       } else if (activeView.startsWith('shelf:')) {
-        if (!item.shelves.includes(activeView.replace('shelf:', ''))) return false;
+        if (!item.shelves.includes(activeView.replace('shelf:', '')))
+          return false;
       }
       if (statusFilter !== 'all' && item.status !== statusFilter) {
         return false;
@@ -579,7 +751,9 @@ export default function App() {
         media={media}
         shelves={shelves}
         currentUser={currentUser}
-        onOpenAuth={() => openAuthModal('Sign in to access your personal shelves.')}
+        onOpenAuth={() =>
+          openAuthModal('Sign in to access your personal shelves.')
+        }
         onCreateShelf={handleCreateShelf}
         onRenameShelf={handleRenameShelf}
         onDeleteShelf={handleDeleteShelf}
@@ -636,8 +810,12 @@ export default function App() {
                 {profileMenuOpen && (
                   <div className="absolute right-0 mt-2 w-60 rounded-2xl bg-[#161b28] border border-slate-700/90 shadow-2xl p-2 z-30 text-xs">
                     <div className="px-3 py-2 border-b border-slate-800">
-                      <div className="font-bold text-white truncate">{currentUser.name}</div>
-                      <div className="text-slate-400 truncate mt-0.5">{currentUser.email}</div>
+                      <div className="font-bold text-white truncate">
+                        {currentUser.name}
+                      </div>
+                      <div className="text-slate-400 truncate mt-0.5">
+                        {currentUser.email}
+                      </div>
                     </div>
 
                     <button
@@ -691,6 +869,24 @@ export default function App() {
               onUpdateMedia={handleUpdateMedia}
               onDeleteMedia={handleDeleteMedia}
             />
+          ) : viewedProfile ? (
+            <UserProfileView
+              profileUser={viewedProfile.user}
+              profileMedia={viewedProfile.media}
+              profileShelves={viewedProfile.shelves}
+              posts={posts}
+              currentUser={currentUser}
+              myShelves={shelves}
+              isFollowing={
+                Boolean(currentUser) &&
+                followedAuthors.includes(viewedProfile.user.name)
+              }
+              onToggleFollow={handleToggleFollow}
+              onBack={() => setActiveView(previousView || 'community')}
+              onCloneShelf={handleSaveListAsShelf}
+              onQuickAddMedia={(id) => handleChangeStatus(id, 'planning')}
+              onOpenDetail={(id) => setSelectedMediaId(id)}
+            />
           ) : activeView === 'unfinished' ? (
             <UnfinishedHub
               media={media}
@@ -705,15 +901,23 @@ export default function App() {
               posts={posts}
               media={media}
               currentUser={currentUser}
-              onOpenAuth={() => openAuthModal('Sign in to post and reply in Community.')}
+              followedAuthors={followedAuthors}
+              onToggleFollow={handleToggleFollow}
+              onOpenAuth={() =>
+                openAuthModal('Sign in to post and reply in Community.')
+              }
               onToggleLike={handleTogglePostLike}
               onAddReply={handleAddPostReply}
               onCreatePost={handleCreatePost}
               onQuickPlanMedia={(id) => handleChangeStatus(id, 'planning')}
               onOpenDetail={(id) => setSelectedMediaId(id)}
+              onOpenProfile={handleOpenProfile}
             />
           ) : activeView === 'stats' ? (
-            <QuickStatsView media={media} onOpenDetail={(id) => setSelectedMediaId(id)} />
+            <QuickStatsView
+              media={media}
+              onOpenDetail={(id) => setSelectedMediaId(id)}
+            />
           ) : (
             <>
               {/* Library / Category / Shelf View */}
@@ -723,10 +927,13 @@ export default function App() {
                   <button
                     onClick={() => {
                       if (
-                        requireAuth('Sign in to add new media to your library.', () => {
-                          setIsAddModalOpen(true);
-                          return null;
-                        })
+                        requireAuth(
+                          'Sign in to add new media to your library.',
+                          () => {
+                            setIsAddModalOpen(true);
+                            return null;
+                          },
+                        )
                       ) {
                         setIsAddModalOpen(true);
                       }
@@ -768,6 +975,7 @@ export default function App() {
                   shelves={shelves}
                   onSaveListAsShelf={handleSaveListAsShelf}
                   onOpenDetail={(id) => setSelectedMediaId(id)}
+                  onOpenProfile={handleOpenProfile}
                 />
               )}
 
@@ -780,12 +988,17 @@ export default function App() {
                   <section>
                     <div className="flex items-center gap-2 mb-3">
                       <Play className="w-4 h-4 text-indigo-400 fill-indigo-400" />
-                      <h2 className="text-base font-semibold text-white">Continue Progress</h2>
+                      <h2 className="text-base font-semibold text-white">
+                        Continue Progress
+                      </h2>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                       {inProgressItems.map((item) => {
-                        const { current, total, unit, season, episode } = item.progress;
-                        const pct = total ? Math.round((current / total) * 100) : null;
+                        const { current, total, unit, season, episode } =
+                          item.progress;
+                        const pct = total
+                          ? Math.round((current / total) * 100)
+                          : null;
                         const label =
                           item.category === 'games'
                             ? `${current} hr. played`
@@ -814,7 +1027,9 @@ export default function App() {
                               <div className="text-sm font-semibold text-white truncate">
                                 {item.title}
                               </div>
-                              <div className="text-xs text-slate-400 mt-0.5">{label}</div>
+                              <div className="text-xs text-slate-400 mt-0.5">
+                                {label}
+                              </div>
                               {pct !== null && (
                                 <div className="w-full h-1 rounded-full bg-slate-800 mt-2 overflow-hidden">
                                   <div
@@ -855,7 +1070,9 @@ export default function App() {
                       onToggleShelf={handleToggleShelf}
                       onIncrementProgress={handleIncrementProgress}
                       onUpdatePauseReason={handleUpdatePauseReason}
-                      onOpenDetail={(mediaItem) => setSelectedMediaId(mediaItem.id)}
+                      onOpenDetail={(mediaItem) =>
+                        setSelectedMediaId(mediaItem.id)
+                      }
                     />
                   ))}
                 </div>

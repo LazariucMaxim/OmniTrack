@@ -1,5 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Search, Bell, Plus, Menu, RotateCcw, Play } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Search,
+  Bell,
+  Plus,
+  Menu,
+  RotateCcw,
+  Play,
+  LogOut,
+  UserCog,
+  LogIn,
+} from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import MediaCard from './components/MediaCard';
 import MediaDetail from './components/MediaDetail';
@@ -8,6 +18,7 @@ import UnfinishedHub from './components/UnfinishedHub';
 import CommunityView from './components/CommunityView';
 import QuickStatsView from './components/QuickStatsView';
 import PopularListsSection from './components/PopularListsSection';
+import AuthModal, { DEMO_ACCOUNTS } from './components/AuthModal';
 import {
   CATEGORIES,
   COMMUNITY_POSTS,
@@ -20,6 +31,7 @@ const STORAGE_KEYS = {
   media: 'omnitrack_media_v1',
   shelves: 'omnitrack_shelves_v1',
   posts: 'omnitrack_posts_v1',
+  user: 'omnitrack_user_v1',
 };
 
 const SHELF_COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#06b6d4'];
@@ -27,7 +39,7 @@ const SHELF_COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#06b6d4'];
 function loadFromStorage(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
+    return raw !== null ? JSON.parse(raw) : fallback;
   } catch {
     return fallback;
   }
@@ -53,6 +65,9 @@ export default function App() {
     loadFromStorage(STORAGE_KEYS.shelves, INITIAL_SHELVES)
   );
   const [posts, setPosts] = useState(() => loadFromStorage(STORAGE_KEYS.posts, COMMUNITY_POSTS));
+  const [currentUser, setCurrentUser] = useState(() =>
+    loadFromStorage(STORAGE_KEYS.user, DEMO_ACCOUNTS[0])
+  );
 
   const [activeView, setActiveView] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -61,6 +76,9 @@ export default function App() {
   const [undoToast, setUndoToast] = useState(null);
   const [selectedMediaId, setSelectedMediaId] = useState(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const profileRef = useRef(null);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.media, JSON.stringify(media));
@@ -74,14 +92,41 @@ export default function App() {
     localStorage.setItem(STORAGE_KEYS.posts, JSON.stringify(posts));
   }, [posts]);
 
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.user, JSON.stringify(currentUser));
+  }, [currentUser]);
+
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    const handleOutside = (e) => {
+      if (profileRef.current && !profileRef.current.contains(e.target)) {
+        setProfileMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [profileMenuOpen]);
+
   const handleResetDemo = () => {
     Object.values(STORAGE_KEYS).forEach((k) => localStorage.removeItem(k));
     setMedia(INITIAL_MEDIA);
     setShelves(INITIAL_SHELVES);
     setPosts(COMMUNITY_POSTS);
+    setCurrentUser(DEMO_ACCOUNTS[0]);
     setSelectedMediaId(null);
     setActiveView('all');
     setStatusFilter('all');
+  };
+
+  const handleAuthenticate = (userObj) => {
+    setCurrentUser(userObj);
+    setUndoToast({ message: `Signed in as ${userObj.name}`, snapshot: null });
+  };
+
+  const handleSignOut = () => {
+    setCurrentUser(null);
+    setProfileMenuOpen(false);
+    setUndoToast({ message: 'Signed out', snapshot: null });
   };
 
   const selectedMedia = useMemo(
@@ -262,6 +307,7 @@ export default function App() {
   };
 
   const handleAddPostReply = (postId, text) => {
+    if (!currentUser) return;
     setPosts((prev) =>
       prev.map((p) =>
         p.id === postId
@@ -269,7 +315,7 @@ export default function App() {
             ...p,
             replies: [
               ...p.replies,
-              { id: `rep-${Date.now()}`, author: 'You', time: 'Just now', text },
+              { id: `rep-${Date.now()}`, author: currentUser.name, time: 'Just now', text },
             ],
           }
           : p
@@ -278,11 +324,12 @@ export default function App() {
   };
 
   const handleCreatePost = (newPost) => {
+    if (!currentUser) return;
     setPosts((prev) => [
       {
         id: `post-${Date.now()}`,
-        author: 'You',
-        avatarInitials: 'ML',
+        author: currentUser.name,
+        avatarInitials: currentUser.initials,
         tasteMatch: 100,
         createdAt: 'Just now',
         likes: 1,
@@ -377,9 +424,58 @@ export default function App() {
             <button className="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/60">
               <Bell className="w-5 h-5" />
             </button>
-            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-500 flex items-center justify-center text-xs font-bold">
-              ML
-            </div>
+
+            {currentUser ? (
+              <div ref={profileRef} className="relative">
+                <button
+                  onClick={() => setProfileMenuOpen((v) => !v)}
+                  className="flex items-center gap-2.5 pl-1.5 pr-2.5 py-1 rounded-full bg-[#151924] hover:bg-slate-800 border border-slate-800 transition-colors"
+                >
+                  <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-500 flex items-center justify-center text-xs font-bold text-white">
+                    {currentUser.initials}
+                  </div>
+                  <span className="hidden sm:inline text-xs font-semibold text-slate-200 max-w-[110px] truncate">
+                    {currentUser.name}
+                  </span>
+                </button>
+
+                {profileMenuOpen && (
+                  <div className="absolute right-0 mt-2 w-60 rounded-2xl bg-[#161b28] border border-slate-700/90 shadow-2xl p-2 z-30 text-xs">
+                    <div className="px-3 py-2 border-b border-slate-800">
+                      <div className="font-bold text-white truncate">{currentUser.name}</div>
+                      <div className="text-slate-400 truncate mt-0.5">{currentUser.email}</div>
+                    </div>
+
+                    <button
+                      onClick={() => {
+                        setProfileMenuOpen(false);
+                        setIsAuthModalOpen(true);
+                      }}
+                      className="w-full mt-1 px-3 py-2 rounded-lg text-left text-slate-200 hover:bg-slate-800 flex items-center gap-2 transition-colors"
+                    >
+                      <UserCog className="w-3.5 h-3.5 text-indigo-400" />
+                      Switch Account
+                    </button>
+
+                    <button
+                      onClick={handleSignOut}
+                      className="w-full px-3 py-2 rounded-lg text-left text-rose-400 hover:bg-rose-500/15 flex items-center gap-2 transition-colors"
+                    >
+                      <LogOut className="w-3.5 h-3.5" />
+                      Sign Out
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <button
+                onClick={() => setIsAuthModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition-colors"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                Sign In
+              </button>
+            )}
           </div>
         </header>
 
@@ -412,6 +508,8 @@ export default function App() {
             <CommunityView
               posts={posts}
               media={media}
+              currentUser={currentUser}
+              onOpenAuth={() => setIsAuthModalOpen(true)}
               onToggleLike={handleTogglePostLike}
               onAddReply={handleAddPostReply}
               onCreatePost={handleCreatePost}
@@ -570,6 +668,14 @@ export default function App() {
         onClose={() => setIsAddModalOpen(false)}
         shelves={shelves}
         onAdd={handleAddMedia}
+      />
+
+      {/* Auth Modal */}
+      <AuthModal
+        isOpen={isAuthModalOpen}
+        onClose={() => setIsAuthModalOpen(false)}
+        currentUser={currentUser}
+        onAuthenticate={handleAuthenticate}
       />
 
       {/* Undo Toast Notification */}

@@ -9,12 +9,15 @@ import {
   Send,
   UserPlus,
   UserCheck,
+  LogIn,
 } from 'lucide-react';
 import { TASTE_TWINS } from '../data/mockData';
 
 export default function CommunityView({
   posts,
   media,
+  currentUser,
+  onOpenAuth,
   onToggleLike,
   onAddReply,
   onCreatePost,
@@ -50,6 +53,10 @@ export default function CommunityView({
 
   const handlePublishPost = (e) => {
     e.preventDefault();
+    if (!currentUser) {
+      onOpenAuth();
+      return;
+    }
     if (!postText.trim()) return;
     const targetMedia = media.find((m) => m.id === selectedMediaId) || media[0];
     onCreatePost({
@@ -69,6 +76,10 @@ export default function CommunityView({
 
   const handleReplySubmit = (e, postId) => {
     e.preventDefault();
+    if (!currentUser) {
+      onOpenAuth();
+      return;
+    }
     const text = (replyDrafts[postId] || '').trim();
     if (!text) return;
     onAddReply(postId, text);
@@ -110,54 +121,71 @@ export default function CommunityView({
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <div className="lg:col-span-2 space-y-5">
           {/* Quick Opinion Composer */}
-          <form
-            onSubmit={handlePublishPost}
-            className="p-4 rounded-2xl bg-[#131722] border border-slate-800/90 space-y-3"
-          >
-            <div className="flex items-center justify-between gap-3 flex-wrap">
-              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Share a Take
-              </span>
-              <select
-                value={selectedMediaId}
-                onChange={(e) => setSelectedMediaId(e.target.value)}
-                className="px-3 py-1.5 rounded-lg bg-[#181d2b] border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
-              >
-                {media
-                  .filter((m) => !m.hidden)
-                  .map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.title} ({m.category})
-                    </option>
-                  ))}
-              </select>
-            </div>
+          {currentUser ? (
+            <form
+              onSubmit={handlePublishPost}
+              className="p-4 rounded-2xl bg-[#131722] border border-slate-800/90 space-y-3"
+            >
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  Posting as{' '}
+                  <span className="text-indigo-400">{currentUser.name}</span>
+                </span>
+                <select
+                  value={selectedMediaId}
+                  onChange={(e) => setSelectedMediaId(e.target.value)}
+                  className="px-3 py-1.5 rounded-lg bg-[#181d2b] border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-indigo-500"
+                >
+                  {media
+                    .filter((m) => !m.hidden)
+                    .map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.title} ({m.category})
+                      </option>
+                    ))}
+                </select>
+              </div>
 
-            <textarea
-              rows={2}
-              value={postText}
-              onChange={(e) => setPostText(e.target.value)}
-              placeholder="Write a quick review or recommendation for people with similar taste..."
-              className="w-full px-3.5 py-2 rounded-xl bg-[#181d2b] border border-slate-800 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 resize-none"
-            />
-
-            <div className="flex items-center justify-between gap-3 flex-wrap">
-              <input
-                type="text"
-                value={postSpoiler}
-                onChange={(e) => setPostSpoiler(e.target.value)}
-                placeholder="Optional spoiler text (hidden behind blur)..."
-                className="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg bg-[#181d2b] border border-slate-800 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+              <textarea
+                rows={2}
+                value={postText}
+                onChange={(e) => setPostText(e.target.value)}
+                placeholder="Write a quick review or recommendation for people with similar taste..."
+                className="w-full px-3.5 py-2 rounded-xl bg-[#181d2b] border border-slate-800 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500 resize-none"
               />
+
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <input
+                  type="text"
+                  value={postSpoiler}
+                  onChange={(e) => setPostSpoiler(e.target.value)}
+                  placeholder="Optional spoiler text (hidden behind blur)..."
+                  className="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg bg-[#181d2b] border border-slate-800 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                />
+                <button
+                  type="submit"
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition-colors"
+                >
+                  <Send className="w-3.5 h-3.5" />
+                  Post
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div className="p-4 rounded-2xl bg-[#131722] border border-slate-800/90 flex items-center justify-between gap-4">
+              <div className="text-xs text-slate-400">
+                Sign in to share reviews, reply to threads, and sync your Taste
+                Match.
+              </div>
               <button
-                type="submit"
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition-colors"
+                onClick={onOpenAuth}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white shrink-0"
               >
-                <Send className="w-3.5 h-3.5" />
-                Post
+                <LogIn className="w-3.5 h-3.5" />
+                Sign In
               </button>
             </div>
-          </form>
+          )}
 
           {/* Feed Posts */}
           {visiblePosts.map((post) => {
@@ -168,6 +196,7 @@ export default function CommunityView({
               linkedMedia &&
               !linkedMedia.hidden &&
               linkedMedia.status !== 'recommended';
+            const isOwnPost = currentUser && post.author === currentUser.name;
 
             return (
               <article
@@ -195,7 +224,7 @@ export default function CommunityView({
                     </div>
                   </div>
 
-                  {post.author !== 'You' && (
+                  {!isOwnPost && (
                     <button
                       onClick={() => toggleFollow(post.author)}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
@@ -384,7 +413,9 @@ export default function CommunityView({
                           [post.id]: e.target.value,
                         }))
                       }
-                      placeholder="Write a reply..."
+                      placeholder={
+                        currentUser ? 'Write a reply...' : 'Sign in to reply...'
+                      }
                       className="flex-1 px-3 py-1.5 rounded-lg bg-[#181d2b] border border-slate-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
                     />
                     <button

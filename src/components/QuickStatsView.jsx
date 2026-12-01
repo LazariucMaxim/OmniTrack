@@ -1,23 +1,29 @@
 import { CheckCircle2, BookOpen, Gamepad2, Tv, Star } from 'lucide-react';
-import { CATEGORIES, STATUS_FILTERS } from '../data/mockData';
+import {
+  CATEGORIES,
+  isInPersonalLibrary,
+  STATUS_FILTERS,
+} from '../data/mockData';
 
 export default function QuickStatsView({ media, onOpenDetail }) {
-  const visible = media.filter((m) => !m.hidden);
-  const completedCount = visible.filter((m) => m.status === 'completed').length;
+  const libraryItems = media.filter(isInPersonalLibrary);
+  const completedCount = libraryItems.filter(
+    (m) => m.status === 'completed',
+  ).length;
 
-  const episodesWatched = visible
+  const episodesWatched = libraryItems
     .filter((m) => m.category === 'series' || m.category === 'anime')
     .reduce((sum, m) => sum + (m.progress.current || 0), 0);
 
-  const chaptersRead = visible
+  const chaptersRead = libraryItems
     .filter((m) => m.category === 'books')
     .reduce((sum, m) => sum + (m.progress.current || 0), 0);
 
-  const gameHours = visible
+  const gameHours = libraryItems
     .filter((m) => m.category === 'games')
     .reduce((sum, m) => sum + (m.progress.current || 0), 0);
 
-  const topRated = visible
+  const topRated = libraryItems
     .filter((m) => m.userRating !== null)
     .sort((a, b) => b.userRating - a.userRating)
     .slice(0, 5);
@@ -87,10 +93,10 @@ export default function QuickStatsView({ media, onOpenDetail }) {
           <h2 className="text-base font-bold text-white">By Category</h2>
           <div className="space-y-3.5">
             {CATEGORIES.map((cat) => {
-              const items = visible.filter((m) => m.category === cat.id);
+              const items = libraryItems.filter((m) => m.category === cat.id);
               const done = items.filter((m) => m.status === 'completed').length;
-              const pct = visible.length
-                ? Math.round((items.length / visible.length) * 100)
+              const pct = libraryItems.length
+                ? Math.round((items.length / libraryItems.length) * 100)
                 : 0;
               return (
                 <div key={cat.id} className="space-y-1.5">
@@ -118,9 +124,11 @@ export default function QuickStatsView({ media, onOpenDetail }) {
           <h2 className="text-base font-bold text-white">By Status</h2>
           <div className="space-y-3.5">
             {STATUS_FILTERS.filter((s) => s.id !== 'all').map((st) => {
-              const count = visible.filter((m) => m.status === st.id).length;
-              const pct = visible.length
-                ? Math.round((count / visible.length) * 100)
+              const count = libraryItems.filter(
+                (m) => m.status === st.id,
+              ).length;
+              const pct = libraryItems.length
+                ? Math.round((count / libraryItems.length) * 100)
                 : 0;
               return (
                 <div key={st.id} className="space-y-1.5">

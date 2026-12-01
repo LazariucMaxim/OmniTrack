@@ -17,7 +17,7 @@ import {
   Trash2,
   Check,
 } from 'lucide-react';
-import { CATEGORIES } from '../data/mockData';
+import { CATEGORIES, isInPersonalLibrary } from '../data/mockData';
 
 const CATEGORY_ICONS = {
   movies: Film,
@@ -46,8 +46,11 @@ export default function Sidebar({
   const [editingShelfId, setEditingShelfId] = useState(null);
   const [editShelfDraft, setEditShelfDraft] = useState('');
 
-  const visibleMedia = media.filter((m) => !m.hidden);
-  const unfinishedCount = visibleMedia.filter(
+  const nonHiddenMedia = media.filter((m) => !m.hidden);
+  const libraryMedia = currentUser
+    ? media.filter(isInPersonalLibrary)
+    : nonHiddenMedia;
+  const unfinishedCount = libraryMedia.filter(
     (m) => m.status === 'in_progress' || m.status === 'on_hold'
   ).length;
 
@@ -129,7 +132,7 @@ export default function Sidebar({
                 {currentUser ? 'My Library' : 'Explore Catalog'}
               </span>
               <span className="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
-                {visibleMedia.length}
+                {libraryMedia.length}
               </span>
             </button>
 
@@ -174,7 +177,7 @@ export default function Sidebar({
             <div className="space-y-1">
               {CATEGORIES.map((cat) => {
                 const Icon = CATEGORY_ICONS[cat.id];
-                const count = visibleMedia.filter((m) => m.category === cat.id).length;
+                const count = libraryMedia.filter((m) => m.category === cat.id).length;
                 const viewId = `cat:${cat.id}`;
                 return (
                   <button
@@ -227,7 +230,9 @@ export default function Sidebar({
               {shelves.length > 0 ? (
                 <div className="space-y-1">
                   {shelves.map((shelf) => {
-                    const count = visibleMedia.filter((m) => m.shelves.includes(shelf.id)).length;
+                    const count = nonHiddenMedia.filter((m) =>
+                      m.shelves.includes(shelf.id)
+                    ).length;
                     const viewId = `shelf:${shelf.id}`;
                     const isEditing = editingShelfId === shelf.id;
                     const isActive = activeView === viewId;

@@ -27,6 +27,7 @@ import {
   getPresetLibraryForUser,
   INITIAL_MEDIA,
   INITIAL_SHELVES,
+  isInPersonalLibrary,
   PUBLIC_USERS,
   STATUS_FILTERS,
 } from './data/mockData';
@@ -719,6 +720,14 @@ export default function App() {
     return media.filter((item) => {
       if (item.hidden) return false;
       if (
+        currentUser &&
+        !activeView.startsWith('shelf:') &&
+        !searchQuery.trim() &&
+        !isInPersonalLibrary(item)
+      ) {
+        return false;
+      }
+      if (
         searchQuery &&
         !item.title.toLowerCase().includes(searchQuery.toLowerCase())
       ) {
@@ -735,7 +744,7 @@ export default function App() {
       }
       return true;
     });
-  }, [media, activeView, statusFilter, searchQuery]);
+  }, [media, currentUser, activeView, statusFilter, searchQuery]);
 
   const hasActiveFilters = statusFilter !== 'all' || searchQuery.trim() !== '';
 

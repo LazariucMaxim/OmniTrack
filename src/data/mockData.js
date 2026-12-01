@@ -17,6 +17,10 @@ export const STATUS_FILTERS = [
   { id: 'dropped', label: 'Dropped' },
 ];
 
+export function isInPersonalLibrary(item) {
+  return Boolean(item) && !item.hidden && item.status !== 'recommended';
+}
+
 export const INITIAL_SHELVES = [
   { id: 'shelf-scifi', name: 'Sci-Fi Masterpieces', color: '#6366f1' },
   { id: 'shelf-weekend', name: 'Weekend Queue', color: '#10b981' },

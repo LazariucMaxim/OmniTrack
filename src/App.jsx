@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { Search, Bell, Plus, Menu, RotateCcw, Play } from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import MediaCard from './components/MediaCard';
+import MediaDetail from './components/MediaDetail';
+import AddMediaModal from './components/AddMediaModal';
 import {
   CATEGORIES,
   INITIAL_MEDIA,
@@ -33,13 +35,19 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [undoToast, setUndoToast] = useState(null);
+  const [selectedMediaId, setSelectedMediaId] = useState(null);
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+
+  const selectedMedia = useMemo(
+    () => media.find((m) => m.id === selectedMediaId) || null,
+    [media, selectedMediaId],
+  );
 
   const handleCreateShelf = (name) => {
     const color = SHELF_COLORS[shelves.length % SHELF_COLORS.length];
     setShelves((prev) => [...prev, { id: `shelf-${Date.now()}`, name, color }]);
   };
 
-  // 1-click Complete (✓) with Undo snapshot
   const handleComplete = (id) => {
     const target = media.find((m) => m.id === id);
     if (!target || target.status === 'completed') return;
@@ -66,7 +74,6 @@ export default function App() {
     });
   };
 
-  // Change status via (+) popover
   const handleChangeStatus = (id, nextStatus) => {
     setMedia((prev) =>
       prev.map((item) =>
@@ -75,7 +82,6 @@ export default function App() {
     );
   };
 
-  // Drop Forever (hides item from recommendations & lists) with Undo
   const handleDropForever = (id) => {
     const target = media.find((m) => m.id === id);
     if (!target) return;
@@ -86,6 +92,7 @@ export default function App() {
         item.id === id ? { ...item, status: 'dropped', hidden: true } : item,
       ),
     );
+    if (selectedMediaId === id) setSelectedMediaId(null);
     setUndoToast({ message: `Hidden "${target.title}" forever`, snapshot });
   };
 
@@ -98,7 +105,6 @@ export default function App() {
     setUndoToast(null);
   };
 
-  // Toggle shelf assignment
   const handleToggleShelf = (mediaId, shelfId) => {
     setMedia((prev) =>
       prev.map((item) => {
@@ -114,44 +120,79 @@ export default function App() {
     );
   };
 
-  // Quick +1 step (+1 ep., +1 ch., +1 hr., +15 min.)
-  const handleIncrementProgress = (id) => {
+  // Set exact progress value (used by episode grid, chapter grid, and game hours)
+  const handleSetProgress = (id, nextValue) => {
     setMedia((prev) =>
       prev.map((item) => {
         if (item.id !== id) return item;
-        const step = item.category === 'movies' ? 15 : 1;
-        const rawNext = item.progress.current + step;
 
-        // Unlimited hourly tracking for video games
         if (item.progress.total === null) {
           return {
             ...item,
             status:
-              item.status === 'recommended' || item.status === 'planning'
+              nextValue > 0 &&
+              (item.status === 'recommended' || item.status === 'planning')
                 ? 'in_progress'
                 : item.status,
-            progress: { ...item.progress, current: rawNext },
+            progress: { ...item.progress, current: nextValue },
           };
         }
 
-        const clamped = Math.min(item.progress.total, rawNext);
+        const clamped = Math.max(0, Math.min(item.progress.total, nextValue));
         const se = computeSeasonEpisode(
           clamped,
           item.progress.episodesPerSeason,
         );
         const finished = clamped >= item.progress.total;
 
+        let nextStatus = item.status;
+        if (finished) {
+          nextStatus = 'completed';
+        } else if (clamped === 0 && item.status === 'completed') {
+          nextStatus = 'planning';
+        } else if (
+          clamped > 0 &&
+          (item.status === 'completed' ||
+            item.status === 'recommended' ||
+            item.status === 'planning')
+        ) {
+          nextStatus = 'in_progress';
+        }
+
         return {
           ...item,
-          status: finished
-            ? 'completed'
-            : item.status === 'recommended' || item.status === 'planning'
-              ? 'in_progress'
-              : item.status,
+          status: nextStatus,
           progress: { ...item.progress, ...se, current: clamped },
         };
       }),
     );
+  };
+
+  const handleIncrementProgress = (id) => {
+    const target = media.find((m) => m.id === id);
+    if (!target) return;
+    const step = target.category === 'movies' ? 15 : 1;
+    handleSetProgress(id, target.progress.current + step);
+  };
+
+  const handleRate = (id, rating) => {
+    setMedia((prev) =>
+      prev.map((item) =>
+        item.id === id ? { ...item, userRating: rating } : item,
+      ),
+    );
+  };
+
+  const handleUpdatePauseReason = (id, reason) => {
+    setMedia((prev) =>
+      prev.map((item) =>
+        item.id === id ? { ...item, pauseReason: reason } : item,
+      ),
+    );
+  };
+
+  const handleAddMedia = (newItem) => {
+    setMedia((prev) => [newItem, ...prev]);
   };
 
   const viewTitle = useMemo(() => {
@@ -208,6 +249,7 @@ export default function App() {
         onSelectView={(v) => {
           setActiveView(v);
           setStatusFilter('all');
+          setSelectedMediaId(null);
         }}
         media={media}
         shelves={shelves}
@@ -232,7 +274,10 @@ export default function App() {
               <input
                 type="text"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  if (selectedMediaId) setSelectedMediaId(null);
+                }}
                 placeholder="Search movies, series, anime, books, games..."
                 className="w-full pl-10 pr-4 py-2 rounded-lg bg-[#151924] border border-slate-800 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500"
               />
@@ -249,134 +294,170 @@ export default function App() {
           </div>
         </header>
 
-        {/* Main Content */}
+        {/* Main Workspace */}
         <main className="flex-1 p-4 lg:p-8 max-w-7xl w-full mx-auto space-y-8">
-          {/* Header & Status Filter Pills */}
-          <div>
-            <div className="flex items-center justify-between gap-4">
-              <h1 className="text-2xl font-bold text-white">{viewTitle}</h1>
-              <button className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-medium text-white transition-colors">
-                <Plus className="w-4 h-4" />
-                Add Media
-              </button>
-            </div>
-
-            <div className="flex items-center gap-2 flex-wrap mt-4">
-              {STATUS_FILTERS.map((st) => {
-                const active = statusFilter === st.id;
-                return (
+          {selectedMedia ? (
+            <MediaDetail
+              item={selectedMedia}
+              allMedia={media}
+              shelves={shelves}
+              onBack={() => setSelectedMediaId(null)}
+              onSelectMedia={(id) => setSelectedMediaId(id)}
+              onChangeStatus={handleChangeStatus}
+              onComplete={handleComplete}
+              onSetProgress={handleSetProgress}
+              onRate={handleRate}
+              onToggleShelf={handleToggleShelf}
+              onUpdatePauseReason={handleUpdatePauseReason}
+            />
+          ) : (
+            <>
+              {/* Header & Status Filter Pills */}
+              <div>
+                <div className="flex items-center justify-between gap-4">
+                  <h1 className="text-2xl font-bold text-white">{viewTitle}</h1>
                   <button
-                    key={st.id}
-                    onClick={() => setStatusFilter(st.id)}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors ${
-                      active
-                        ? 'bg-indigo-600 text-white'
-                        : 'bg-[#151924] text-slate-400 hover:text-slate-200 border border-slate-800'
-                    }`}
+                    onClick={() => setIsAddModalOpen(true)}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-medium text-white transition-colors"
                   >
-                    {st.label}
+                    <Plus className="w-4 h-4" />
+                    Add Media
                   </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Continue Progress Strip (shown in All Library when items are in progress) */}
-          {activeView === 'all' &&
-            statusFilter === 'all' &&
-            !searchQuery &&
-            inProgressItems.length > 0 && (
-              <section>
-                <div className="flex items-center gap-2 mb-3">
-                  <Play className="w-4 h-4 text-indigo-400 fill-indigo-400" />
-                  <h2 className="text-base font-semibold text-white">
-                    Continue Progress
-                  </h2>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                  {inProgressItems.map((item) => {
-                    const { current, total, unit, season, episode } =
-                      item.progress;
-                    const pct = total
-                      ? Math.round((current / total) * 100)
-                      : null;
-                    const label =
-                      item.category === 'games'
-                        ? `${current} hr. played`
-                        : season && episode
-                          ? `S${season} E${episode} • ${current}/${total} ${unit}`
-                          : `${current}/${total} ${unit}`;
-                    const btnText =
-                      item.category === 'games'
-                        ? '+1 hr.'
-                        : item.category === 'books'
-                          ? '+1 ch.'
-                          : '+1 ep.';
 
+                <div className="flex items-center gap-2 flex-wrap mt-4">
+                  {STATUS_FILTERS.map((st) => {
+                    const active = statusFilter === st.id;
                     return (
-                      <div
-                        key={item.id}
-                        className="p-3 rounded-xl bg-[#131722] border border-slate-800/90 flex items-center gap-3"
+                      <button
+                        key={st.id}
+                        onClick={() => setStatusFilter(st.id)}
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                          active
+                            ? 'bg-indigo-600 text-white'
+                            : 'bg-[#151924] text-slate-400 hover:text-slate-200 border border-slate-800'
+                        }`}
                       >
-                        <img
-                          src={item.poster}
-                          alt={item.title}
-                          className="w-11 h-16 rounded-lg object-cover shrink-0"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="text-sm font-semibold text-white truncate">
-                            {item.title}
-                          </div>
-                          <div className="text-xs text-slate-400 mt-0.5">
-                            {label}
-                          </div>
-                          {pct !== null && (
-                            <div className="w-full h-1 rounded-full bg-slate-800 mt-2 overflow-hidden">
-                              <div
-                                className="h-full bg-indigo-500 rounded-full"
-                                style={{ width: `${pct}%` }}
-                              />
-                            </div>
-                          )}
-                        </div>
-                        <button
-                          onClick={() => handleIncrementProgress(item.id)}
-                          className="px-2.5 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white text-xs font-semibold transition-colors shrink-0"
-                        >
-                          {btnText}
-                        </button>
-                      </div>
+                        {st.label}
+                      </button>
                     );
                   })}
                 </div>
-              </section>
-            )}
-
-          {/* Media Poster Grid */}
-          <section>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">
-              {filteredMedia.map((item) => (
-                <MediaCard
-                  key={item.id}
-                  item={item}
-                  shelves={shelves}
-                  onComplete={handleComplete}
-                  onChangeStatus={handleChangeStatus}
-                  onDropForever={handleDropForever}
-                  onToggleShelf={handleToggleShelf}
-                  onIncrementProgress={handleIncrementProgress}
-                />
-              ))}
-            </div>
-
-            {filteredMedia.length === 0 && (
-              <div className="py-16 text-center text-slate-500 text-sm border border-dashed border-slate-800 rounded-2xl">
-                No items match the current filter.
               </div>
-            )}
-          </section>
+
+              {/* Continue Progress Strip */}
+              {activeView === 'all' &&
+                statusFilter === 'all' &&
+                !searchQuery &&
+                inProgressItems.length > 0 && (
+                  <section>
+                    <div className="flex items-center gap-2 mb-3">
+                      <Play className="w-4 h-4 text-indigo-400 fill-indigo-400" />
+                      <h2 className="text-base font-semibold text-white">
+                        Continue Progress
+                      </h2>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                      {inProgressItems.map((item) => {
+                        const { current, total, unit, season, episode } =
+                          item.progress;
+                        const pct = total
+                          ? Math.round((current / total) * 100)
+                          : null;
+                        const label =
+                          item.category === 'games'
+                            ? `${current} hr. played`
+                            : season && episode
+                              ? `S${season} E${episode} • ${current}/${total} ${unit}`
+                              : `${current}/${total} ${unit}`;
+                        const btnText =
+                          item.category === 'games'
+                            ? '+1 hr.'
+                            : item.category === 'books'
+                              ? '+1 ch.'
+                              : '+1 ep.';
+
+                        return (
+                          <div
+                            key={item.id}
+                            onClick={() => setSelectedMediaId(item.id)}
+                            className="p-3 rounded-xl bg-[#131722] hover:bg-[#171c29] border border-slate-800/90 flex items-center gap-3 cursor-pointer transition-colors"
+                          >
+                            <img
+                              src={item.poster}
+                              alt={item.title}
+                              className="w-11 h-16 rounded-lg object-cover shrink-0"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <div className="text-sm font-semibold text-white truncate">
+                                {item.title}
+                              </div>
+                              <div className="text-xs text-slate-400 mt-0.5">
+                                {label}
+                              </div>
+                              {pct !== null && (
+                                <div className="w-full h-1 rounded-full bg-slate-800 mt-2 overflow-hidden">
+                                  <div
+                                    className="h-full bg-indigo-500 rounded-full"
+                                    style={{ width: `${pct}%` }}
+                                  />
+                                </div>
+                              )}
+                            </div>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleIncrementProgress(item.id);
+                              }}
+                              className="px-2.5 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white text-xs font-semibold transition-colors shrink-0"
+                            >
+                              {btnText}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </section>
+                )}
+
+              {/* Media Poster Grid */}
+              <section>
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">
+                  {filteredMedia.map((item) => (
+                    <MediaCard
+                      key={item.id}
+                      item={item}
+                      shelves={shelves}
+                      onComplete={handleComplete}
+                      onChangeStatus={handleChangeStatus}
+                      onDropForever={handleDropForever}
+                      onToggleShelf={handleToggleShelf}
+                      onIncrementProgress={handleIncrementProgress}
+                      onOpenDetail={(mediaItem) =>
+                        setSelectedMediaId(mediaItem.id)
+                      }
+                    />
+                  ))}
+                </div>
+
+                {filteredMedia.length === 0 && (
+                  <div className="py-16 text-center text-slate-500 text-sm border border-dashed border-slate-800 rounded-2xl">
+                    No items match the current filter.
+                  </div>
+                )}
+              </section>
+            </>
+          )}
         </main>
       </div>
+
+      {/* Add Media Modal */}
+      <AddMediaModal
+        isOpen={isAddModalOpen}
+        onClose={() => setIsAddModalOpen(false)}
+        shelves={shelves}
+        onAdd={handleAddMedia}
+      />
 
       {/* Undo Toast Notification */}
       {undoToast && (

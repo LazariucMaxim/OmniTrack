@@ -17,6 +17,7 @@ import {
   Trash2,
   Check,
 } from 'lucide-react';
+import brandBanner from '../assets/omnitrack-banner.jpg';
 import { CATEGORIES, isInPersonalLibrary } from '../data/mockData';
 
 const CATEGORY_ICONS = {
@@ -28,19 +29,19 @@ const CATEGORY_ICONS = {
 };
 
 export default function Sidebar({
-                                  activeView,
-                                  onSelectView,
-                                  media,
-                                  shelves,
-                                  currentUser,
-                                  onOpenAuth,
-                                  onCreateShelf,
-                                  onRenameShelf,
-                                  onDeleteShelf,
-                                  onResetDemo,
-                                  mobileOpen,
-                                  onCloseMobile,
-                                }) {
+  activeView,
+  onSelectView,
+  media,
+  shelves,
+  currentUser,
+  onOpenAuth,
+  onCreateShelf,
+  onRenameShelf,
+  onDeleteShelf,
+  onResetDemo,
+  mobileOpen,
+  onCloseMobile,
+}) {
   const [isAddingShelf, setIsAddingShelf] = useState(false);
   const [newShelfName, setNewShelfName] = useState('');
   const [editingShelfId, setEditingShelfId] = useState(null);
@@ -51,7 +52,7 @@ export default function Sidebar({
     ? media.filter(isInPersonalLibrary)
     : nonHiddenMedia;
   const unfinishedCount = libraryMedia.filter(
-    (m) => m.status === 'in_progress' || m.status === 'on_hold'
+    (m) => m.status === 'in_progress' || m.status === 'on_hold',
   ).length;
 
   const handleShelfSubmit = (e) => {
@@ -107,17 +108,25 @@ export default function Sidebar({
         {/* Brand Logo */}
         <div className="h-16 px-5 flex items-center justify-between border-b border-slate-800/80">
           <button
+            type="button"
             onClick={() => handleSelect('all')}
-            className="flex items-center gap-2.5 text-left"
+            className="flex items-center justify-center w-full overflow-hidden py-1"
           >
-            <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white shadow-md shadow-indigo-600/30">
-              O
+            <div className="relative h-14 w-full flex items-center justify-center overflow-hidden rounded-xl bg-[#10131c]">
+              <img
+                src={brandBanner}
+                alt="OmniTrack"
+                className="h-full w-auto max-w-full object-contain select-none block"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 shadow-[inset_0_0_8px_4px_#10131c]"
+              />
             </div>
-            <span className="text-lg font-bold tracking-tight text-white">OmniTrack</span>
           </button>
           <button
             onClick={onCloseMobile}
-            className="lg:hidden p-1.5 text-slate-400 hover:text-white"
+            className="lg:hidden p-1.5 text-slate-400 hover:text-white shrink-0 ml-1"
           >
             <X className="w-5 h-5" />
           </button>
@@ -126,7 +135,10 @@ export default function Sidebar({
         <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
           {/* Primary Navigation */}
           <nav className="space-y-1">
-            <button onClick={() => handleSelect('all')} className={navItemClass('all')}>
+            <button
+              onClick={() => handleSelect('all')}
+              className={navItemClass('all')}
+            >
               <span className="flex items-center gap-3">
                 <LayoutGrid className="w-4 h-4" />
                 {currentUser ? 'My Library' : 'Explore Catalog'}
@@ -136,7 +148,10 @@ export default function Sidebar({
               </span>
             </button>
 
-            <button onClick={() => handleSelect('stats')} className={navItemClass('stats')}>
+            <button
+              onClick={() => handleSelect('stats')}
+              className={navItemClass('stats')}
+            >
               <span className="flex items-center gap-3">
                 <BarChart3 className="w-4 h-4" />
                 Quick Stats
@@ -177,7 +192,9 @@ export default function Sidebar({
             <div className="space-y-1">
               {CATEGORIES.map((cat) => {
                 const Icon = CATEGORY_ICONS[cat.id];
-                const count = libraryMedia.filter((m) => m.category === cat.id).length;
+                const count = libraryMedia.filter(
+                  (m) => m.category === cat.id,
+                ).length;
                 const viewId = `cat:${cat.id}`;
                 return (
                   <button
@@ -231,7 +248,7 @@ export default function Sidebar({
                 <div className="space-y-1">
                   {shelves.map((shelf) => {
                     const count = nonHiddenMedia.filter((m) =>
-                      m.shelves.includes(shelf.id)
+                      m.shelves.includes(shelf.id),
                     ).length;
                     const viewId = `shelf:${shelf.id}`;
                     const isEditing = editingShelfId === shelf.id;
@@ -274,7 +291,10 @@ export default function Sidebar({
                     }
 
                     return (
-                      <div key={shelf.id} className="group relative flex items-center">
+                      <div
+                        key={shelf.id}
+                        className="group relative flex items-center"
+                      >
                         <button
                           onClick={() => handleSelect(viewId)}
                           className={`${navItemClass(viewId)} group-hover:pr-14`}
@@ -327,14 +347,17 @@ export default function Sidebar({
                 </div>
               ) : (
                 <div className="px-3 py-2 text-xs text-slate-500">
-                  No shelves yet. Click <span className="text-slate-300 font-semibold">+</span> to
+                  No shelves yet. Click{' '}
+                  <span className="text-slate-300 font-semibold">+</span> to
                   create your first list.
                 </div>
               )}
             </div>
           ) : (
             <div className="p-3 rounded-xl bg-[#151924] border border-slate-800/80 space-y-2">
-              <div className="text-xs font-semibold text-slate-300">Personal Shelves</div>
+              <div className="text-xs font-semibold text-slate-300">
+                Personal Shelves
+              </div>
               <p className="text-[11px] text-slate-500 leading-relaxed">
                 Sign in to create custom lists and track your progress.
               </p>

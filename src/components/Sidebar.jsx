@@ -1,0 +1,238 @@
+import { useState } from 'react';
+import {
+  LayoutGrid,
+  BarChart3,
+  Clock,
+  Users,
+  Film,
+  Tv,
+  Sparkles,
+  BookOpen,
+  Gamepad2,
+  Plus,
+  X,
+} from 'lucide-react';
+import { CATEGORIES } from '../data/mockData';
+
+const CATEGORY_ICONS = {
+  movies: Film,
+  series: Tv,
+  anime: Sparkles,
+  books: BookOpen,
+  games: Gamepad2,
+};
+
+export default function Sidebar({
+  activeView,
+  onSelectView,
+  media,
+  shelves,
+  onCreateShelf,
+  mobileOpen,
+  onCloseMobile,
+}) {
+  const [isAddingShelf, setIsAddingShelf] = useState(false);
+  const [newShelfName, setNewShelfName] = useState('');
+
+  const visibleMedia = media.filter((m) => !m.hidden);
+  const unfinishedCount = visibleMedia.filter(
+    (m) => m.status === 'in_progress' || m.status === 'on_hold',
+  ).length;
+
+  const handleShelfSubmit = (e) => {
+    e.preventDefault();
+    const trimmed = newShelfName.trim();
+    if (!trimmed) return;
+    onCreateShelf(trimmed);
+    setNewShelfName('');
+    setIsAddingShelf(false);
+  };
+
+  const navItemClass = (id) =>
+    `w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+      activeView === id
+        ? 'bg-indigo-600 text-white'
+        : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60'
+    }`;
+
+  const handleSelect = (id) => {
+    onSelectView(id);
+    onCloseMobile?.();
+  };
+
+  return (
+    <>
+      {mobileOpen && (
+        <div
+          onClick={onCloseMobile}
+          className="fixed inset-0 bg-black/60 z-30 lg:hidden"
+        />
+      )}
+
+      <aside
+        className={`fixed lg:static inset-y-0 left-0 z-40 w-64 bg-[#10131c] border-r border-slate-800/80 flex flex-col transition-transform duration-200 ${
+          mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        }`}
+      >
+        {/* Brand Logo */}
+        <div className="h-16 px-5 flex items-center justify-between border-b border-slate-800/80">
+          <button
+            onClick={() => handleSelect('all')}
+            className="flex items-center gap-2.5 text-left"
+          >
+            <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white shadow-md shadow-indigo-600/30">
+              O
+            </div>
+            <span className="text-lg font-bold tracking-tight text-white">
+              OmniTrack
+            </span>
+          </button>
+          <button
+            onClick={onCloseMobile}
+            className="lg:hidden p-1.5 text-slate-400 hover:text-white"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
+          {/* Primary Navigation */}
+          <nav className="space-y-1">
+            <button
+              onClick={() => handleSelect('all')}
+              className={navItemClass('all')}
+            >
+              <span className="flex items-center gap-3">
+                <LayoutGrid className="w-4 h-4" />
+                All Library
+              </span>
+              <span className="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
+                {visibleMedia.length}
+              </span>
+            </button>
+
+            <button
+              onClick={() => handleSelect('stats')}
+              className={navItemClass('stats')}
+            >
+              <span className="flex items-center gap-3">
+                <BarChart3 className="w-4 h-4" />
+                Quick Stats
+              </span>
+            </button>
+
+            <button
+              onClick={() => handleSelect('unfinished')}
+              className={navItemClass('unfinished')}
+            >
+              <span className="flex items-center gap-3">
+                <Clock className="w-4 h-4" />
+                Unfinished Hub
+              </span>
+              {unfinishedCount > 0 && (
+                <span className="text-xs px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-semibold">
+                  {unfinishedCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              onClick={() => handleSelect('community')}
+              className={navItemClass('community')}
+            >
+              <span className="flex items-center gap-3">
+                <Users className="w-4 h-4" />
+                Community
+              </span>
+            </button>
+          </nav>
+
+          {/* Categories */}
+          <div>
+            <div className="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              Categories
+            </div>
+            <div className="space-y-1">
+              {CATEGORIES.map((cat) => {
+                const Icon = CATEGORY_ICONS[cat.id];
+                const count = visibleMedia.filter(
+                  (m) => m.category === cat.id,
+                ).length;
+                const viewId = `cat:${cat.id}`;
+                return (
+                  <button
+                    key={cat.id}
+                    onClick={() => handleSelect(viewId)}
+                    className={navItemClass(viewId)}
+                  >
+                    <span className="flex items-center gap-3">
+                      <Icon className="w-4 h-4" />
+                      {cat.label}
+                    </span>
+                    <span className="text-xs px-2 py-0.5 rounded-full bg-slate-800/90 text-slate-400">
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* My Shelves */}
+          <div>
+            <div className="px-3 mb-2 flex items-center justify-between">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                My Shelves
+              </span>
+              <button
+                onClick={() => setIsAddingShelf((v) => !v)}
+                title="Create new shelf"
+                className="p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-white transition-colors"
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {isAddingShelf && (
+              <form onSubmit={handleShelfSubmit} className="px-2 mb-2">
+                <input
+                  type="text"
+                  autoFocus
+                  value={newShelfName}
+                  onChange={(e) => setNewShelfName(e.target.value)}
+                  placeholder="Shelf name..."
+                  className="w-full px-2.5 py-1.5 text-xs rounded-lg bg-[#181d2b] border border-indigo-500/50 text-white placeholder-slate-500 focus:outline-none"
+                />
+              </form>
+            )}
+
+            <div className="space-y-1">
+              {shelves.map((shelf) => {
+                const count = visibleMedia.filter((m) =>
+                  m.shelves.includes(shelf.id),
+                ).length;
+                const viewId = `shelf:${shelf.id}`;
+                return (
+                  <button
+                    key={shelf.id}
+                    onClick={() => handleSelect(viewId)}
+                    className={navItemClass(viewId)}
+                  >
+                    <span className="flex items-center gap-2.5 truncate">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: shelf.color }}
+                      />
+                      <span className="truncate">{shelf.name}</span>
+                    </span>
+                    <span className="text-xs text-slate-500">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </aside>
+    </>
+  );
+}

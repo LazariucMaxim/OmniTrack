@@ -9,6 +9,7 @@ import {
   LogOut,
   UserCog,
   LogIn,
+  Sparkles,
 } from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import MediaCard from './components/MediaCard';
@@ -699,7 +700,7 @@ export default function App() {
 
   const viewTitle = useMemo(() => {
     if (activeView === 'all')
-      return currentUser ? `${currentUser.name}'s Library` : 'Explore Catalog';
+      return currentUser ? 'My Library' : 'Explore Catalog';
     if (activeView.startsWith('cat:')) {
       const catId = activeView.replace('cat:', '');
       return CATEGORIES.find((c) => c.id === catId)?.label || 'Category';
@@ -745,6 +746,17 @@ export default function App() {
       return true;
     });
   }, [media, currentUser, activeView, statusFilter, searchQuery]);
+
+  const recommendedItems = useMemo(() => {
+    if (!currentUser) return [];
+    return media.filter((item) => {
+      if (item.hidden || item.status !== 'recommended') return false;
+      if (activeView.startsWith('cat:')) {
+        return item.category === activeView.replace('cat:', '');
+      }
+      return activeView === 'all';
+    });
+  }, [media, currentUser, activeView]);
 
   const hasActiveFilters = statusFilter !== 'all' || searchQuery.trim() !== '';
 
@@ -1091,7 +1103,9 @@ export default function App() {
                     <div className="text-slate-400 text-sm">
                       {hasActiveFilters
                         ? 'No items match the current search or status filter.'
-                        : 'This shelf is currently empty.'}
+                        : activeView === 'all'
+                          ? 'Your library is empty yet. Add titles from Recommended below or click Add Media.'
+                          : 'This shelf is currently empty.'}
                     </div>
                     {hasActiveFilters ? (
                       <button
@@ -1119,6 +1133,49 @@ export default function App() {
                   </div>
                 )}
               </section>
+
+              {/* Recommendations Section */}
+              {currentUser &&
+                statusFilter === 'all' &&
+                !searchQuery.trim() &&
+                recommendedItems.length > 0 && (
+                  <section className="pt-6 border-t border-slate-800/80 space-y-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Sparkles className="w-4 h-4 text-amber-400" />
+                        <h2 className="text-lg font-bold text-white">
+                          {activeView.startsWith('cat:')
+                            ? `Recommended in ${viewTitle}`
+                            : 'Recommended for You'}
+                        </h2>
+                      </div>
+                      <span className="text-xs text-slate-500">
+                        {recommendedItems.length}{' '}
+                        {recommendedItems.length === 1 ? 'title' : 'titles'}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">
+                      {recommendedItems.map((item) => (
+                        <MediaCard
+                          key={item.id}
+                          item={item}
+                          shelves={shelves}
+                          isGuest={false}
+                          onComplete={handleComplete}
+                          onChangeStatus={handleChangeStatus}
+                          onDropForever={handleDropForever}
+                          onToggleShelf={handleToggleShelf}
+                          onIncrementProgress={handleIncrementProgress}
+                          onUpdatePauseReason={handleUpdatePauseReason}
+                          onOpenDetail={(mediaItem) =>
+                            setSelectedMediaId(mediaItem.id)
+                          }
+                        />
+                      ))}
+                    </div>
+                  </section>
+                )}
             </>
           )}
         </main>

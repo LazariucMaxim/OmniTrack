@@ -389,9 +389,8 @@ export default function CommunityView({
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                   {tab === 'discussions'
-                    ? 'Start a discussion as '
-                    : 'Posting review as '}
-                  <span className="text-indigo-400">{currentUser.name}</span>
+                    ? 'Start a discussion'
+                    : 'Write a review'}
                 </span>
 
                 <div className="flex items-center gap-2">
@@ -812,11 +811,11 @@ export default function CommunityView({
         <aside className="p-5 rounded-2xl bg-[#131722] border border-slate-800/90 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-bold text-white">Taste Twins</h2>
-            <span className="text-[11px] text-slate-400 truncate">
-              {currentUser
-                ? `for ${currentUser.name.split(' ')[0]}`
-                : 'guest preview'}
-            </span>
+            {!currentUser && (
+              <span className="text-[11px] text-slate-400 truncate">
+                guest preview
+              </span>
+            )}
           </div>
 
           <div className="space-y-2">

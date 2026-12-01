@@ -20,18 +20,19 @@ import QuickStatsView from './components/QuickStatsView';
 import PopularListsSection from './components/PopularListsSection';
 import AuthModal, { DEMO_ACCOUNTS } from './components/AuthModal';
 import {
+  buildCleanCatalogMedia,
   CATEGORIES,
   COMMUNITY_POSTS,
+  getPresetLibraryForUser,
   INITIAL_MEDIA,
   INITIAL_SHELVES,
   STATUS_FILTERS,
 } from './data/mockData';
 
 const STORAGE_KEYS = {
-  media: 'omnitrack_media_v1',
-  shelves: 'omnitrack_shelves_v1',
-  posts: 'omnitrack_posts_v1',
-  user: 'omnitrack_user_v1',
+  posts: 'omnitrack_posts_v2',
+  user: 'omnitrack_user_v2',
+  userStatePrefix: 'omnitrack_lib_v2_',
 };
 
 const SHELF_COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#06b6d4'];
@@ -43,6 +44,20 @@ function loadFromStorage(key, fallback) {
   } catch {
     return fallback;
   }
+}
+
+function getInitialUserLibrary(user) {
+  if (!user) {
+    return { media: buildCleanCatalogMedia(), shelves: [] };
+  }
+  const saved = loadFromStorage(
+    `${STORAGE_KEYS.userStatePrefix}${user.id}`,
+    null,
+  );
+  if (saved && Array.isArray(saved.media) && Array.isArray(saved.shelves)) {
+    return saved;
+  }
+  return getPresetLibraryForUser(user.id);
 }
 
 function computeSeasonEpisode(totalWatched, episodesPerSeason) {
@@ -60,13 +75,15 @@ function computeSeasonEpisode(totalWatched, episodesPerSeason) {
 }
 
 export default function App() {
-  const [media, setMedia] = useState(() => loadFromStorage(STORAGE_KEYS.media, INITIAL_MEDIA));
-  const [shelves, setShelves] = useState(() =>
-    loadFromStorage(STORAGE_KEYS.shelves, INITIAL_SHELVES)
-  );
-  const [posts, setPosts] = useState(() => loadFromStorage(STORAGE_KEYS.posts, COMMUNITY_POSTS));
   const [currentUser, setCurrentUser] = useState(() =>
-    loadFromStorage(STORAGE_KEYS.user, DEMO_ACCOUNTS[0])
+    loadFromStorage(STORAGE_KEYS.user, DEMO_ACCOUNTS[0]),
+  );
+
+  const initialLib = useMemo(() => getInitialUserLibrary(currentUser), []);
+  const [media, setMedia] = useState(initialLib.media);
+  const [shelves, setShelves] = useState(initialLib.shelves);
+  const [posts, setPosts] = useState(() =>
+    loadFromStorage(STORAGE_KEYS.posts, COMMUNITY_POSTS),
   );
 
   const [activeView, setActiveView] = useState('all');
@@ -76,25 +93,23 @@ export default function App() {
   const [undoToast, setUndoToast] = useState(null);
   const [selectedMediaId, setSelectedMediaId] = useState(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authPrompt, setAuthPrompt] = useState(null);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const profileRef = useRef(null);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.media, JSON.stringify(media));
-  }, [media]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.shelves, JSON.stringify(shelves));
-  }, [shelves]);
+    localStorage.setItem(STORAGE_KEYS.user, JSON.stringify(currentUser));
+    if (currentUser) {
+      localStorage.setItem(
+        `${STORAGE_KEYS.userStatePrefix}${currentUser.id}`,
+        JSON.stringify({ media, shelves }),
+      );
+    }
+  }, [currentUser, media, shelves]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEYS.posts, JSON.stringify(posts));
   }, [posts]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEYS.user, JSON.stringify(currentUser));
-  }, [currentUser]);
 
   useEffect(() => {
     if (!profileMenuOpen) return;
@@ -107,40 +122,112 @@ export default function App() {
     return () => document.removeEventListener('mousedown', handleOutside);
   }, [profileMenuOpen]);
 
+  const openAuthModal = (reason = '', onSuccess = null) => {
+    setAuthPrompt({ reason, onSuccess });
+  };
+
+  const requireAuth = (
+    reason = 'Sign in to manage your personal lists.',
+    onSuccess = null,
+  ) => {
+    if (currentUser) return true;
+    openAuthModal(reason, onSuccess);
+    return false;
+  };
+
   const handleResetDemo = () => {
-    Object.values(STORAGE_KEYS).forEach((k) => localStorage.removeItem(k));
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith('omnitrack_'))
+      .forEach((k) => localStorage.removeItem(k));
+
+    const defaultUser = DEMO_ACCOUNTS[0];
+    setCurrentUser(defaultUser);
     setMedia(INITIAL_MEDIA);
     setShelves(INITIAL_SHELVES);
     setPosts(COMMUNITY_POSTS);
-    setCurrentUser(DEMO_ACCOUNTS[0]);
     setSelectedMediaId(null);
     setActiveView('all');
     setStatusFilter('all');
   };
 
   const handleAuthenticate = (userObj) => {
+    const nextLib = getInitialUserLibrary(userObj);
+    let nextMedia = nextLib.media;
+    let nextShelves = nextLib.shelves;
+
+    if (authPrompt?.onSuccess) {
+      const updated = authPrompt.onSuccess({
+        user: userObj,
+        media: nextMedia,
+        shelves: nextShelves,
+      });
+      if (updated?.media) nextMedia = updated.media;
+      if (updated?.shelves) nextShelves = updated.shelves;
+    }
+
     setCurrentUser(userObj);
+    setMedia(nextMedia);
+    setShelves(nextShelves);
+    setSelectedMediaId(null);
+    if (activeView.startsWith('shelf:')) {
+      setActiveView('all');
+    }
+    setStatusFilter('all');
+    setAuthPrompt(null);
     setUndoToast({ message: `Signed in as ${userObj.name}`, snapshot: null });
   };
 
   const handleSignOut = () => {
     setCurrentUser(null);
+    setMedia(buildCleanCatalogMedia());
+    setShelves([]);
+    if (activeView.startsWith('shelf:')) {
+      setActiveView('all');
+    }
+    setStatusFilter('all');
     setProfileMenuOpen(false);
     setUndoToast({ message: 'Signed out', snapshot: null });
   };
 
   const selectedMedia = useMemo(
     () => media.find((m) => m.id === selectedMediaId) || null,
-    [media, selectedMediaId]
+    [media, selectedMediaId],
   );
 
   const handleCreateShelf = (name) => {
+    if (!requireAuth('Sign in to create personal shelves.')) return;
     const color = SHELF_COLORS[shelves.length % SHELF_COLORS.length];
     setShelves((prev) => [...prev, { id: `shelf-${Date.now()}`, name, color }]);
   };
 
   const handleSaveListAsShelf = (list) => {
-    const existing = shelves.find((s) => s.name.toLowerCase() === list.title.toLowerCase());
+    if (
+      !requireAuth(
+        `Sign in to save "${list.title}" to My Shelves.`,
+        ({ media: mList, shelves: sList }) => {
+          const existing = sList.find(
+            (s) => s.name.toLowerCase() === list.title.toLowerCase(),
+          );
+          if (existing) return { media: mList, shelves: sList };
+          const newShelfId = `shelf-${Date.now()}`;
+          const color = SHELF_COLORS[sList.length % SHELF_COLORS.length];
+          return {
+            shelves: [...sList, { id: newShelfId, name: list.title, color }],
+            media: mList.map((item) =>
+              list.mediaIds.includes(item.id)
+                ? { ...item, shelves: [...item.shelves, newShelfId] }
+                : item,
+            ),
+          };
+        },
+      )
+    ) {
+      return;
+    }
+
+    const existing = shelves.find(
+      (s) => s.name.toLowerCase() === list.title.toLowerCase(),
+    );
     if (existing) {
       setActiveView(`shelf:${existing.id}`);
       setStatusFilter('all');
@@ -149,55 +236,111 @@ export default function App() {
 
     const newShelfId = `shelf-${Date.now()}`;
     const color = SHELF_COLORS[shelves.length % SHELF_COLORS.length];
-    setShelves((prev) => [...prev, { id: newShelfId, name: list.title, color }]);
+    setShelves((prev) => [
+      ...prev,
+      { id: newShelfId, name: list.title, color },
+    ]);
     setMedia((prev) =>
       prev.map((item) =>
         list.mediaIds.includes(item.id) && !item.shelves.includes(newShelfId)
           ? { ...item, shelves: [...item.shelves, newShelfId] }
-          : item
-      )
+          : item,
+      ),
     );
-    setUndoToast({ message: `Saved "${list.title}" to My Shelves`, snapshot: null });
+    setUndoToast({
+      message: `Saved "${list.title}" to My Shelves`,
+      snapshot: null,
+    });
   };
 
   const handleComplete = (id) => {
     const target = media.find((m) => m.id === id);
-    if (!target || target.status === 'completed') return;
+    if (!target) return;
+    if (
+      !requireAuth(
+        `Sign in to mark "${target.title}" as completed.`,
+        ({ media: mList, shelves: sList }) => ({
+          shelves: sList,
+          media: mList.map((item) => {
+            if (item.id !== id) return item;
+            const nextCurrent = item.progress.total ?? item.progress.current;
+            const se = computeSeasonEpisode(
+              nextCurrent,
+              item.progress.episodesPerSeason,
+            );
+            return {
+              ...item,
+              hidden: false,
+              status: 'completed',
+              progress: { ...item.progress, ...se, current: nextCurrent },
+            };
+          }),
+        }),
+      )
+    ) {
+      return;
+    }
+    if (target.status === 'completed') return;
 
     const snapshot = { ...target, progress: { ...target.progress } };
     setMedia((prev) =>
       prev.map((item) => {
         if (item.id !== id) return item;
         const nextCurrent = item.progress.total ?? item.progress.current;
-        const se = computeSeasonEpisode(nextCurrent, item.progress.episodesPerSeason);
+        const se = computeSeasonEpisode(
+          nextCurrent,
+          item.progress.episodesPerSeason,
+        );
         return {
           ...item,
           hidden: false,
           status: 'completed',
           progress: { ...item.progress, ...se, current: nextCurrent },
         };
-      })
+      }),
     );
-    setUndoToast({ message: `Marked "${target.title}" as Completed`, snapshot });
+    setUndoToast({
+      message: `Marked "${target.title}" as Completed`,
+      snapshot,
+    });
   };
 
   const handleChangeStatus = (id, nextStatus) => {
+    const target = media.find((m) => m.id === id);
+    const titleLabel = target ? `"${target.title}"` : 'this title';
+    if (
+      !requireAuth(
+        `Sign in to add ${titleLabel} to your list.`,
+        ({ media: mList, shelves: sList }) => ({
+          shelves: sList,
+          media: mList.map((item) =>
+            item.id === id
+              ? { ...item, hidden: false, status: nextStatus }
+              : item,
+          ),
+        }),
+      )
+    ) {
+      return;
+    }
+
     setMedia((prev) =>
       prev.map((item) =>
-        item.id === id ? { ...item, hidden: false, status: nextStatus } : item
-      )
+        item.id === id ? { ...item, hidden: false, status: nextStatus } : item,
+      ),
     );
   };
 
   const handleDropForever = (id) => {
+    if (!requireAuth('Sign in to customize your catalog.')) return;
     const target = media.find((m) => m.id === id);
     if (!target) return;
 
     const snapshot = { ...target, progress: { ...target.progress } };
     setMedia((prev) =>
       prev.map((item) =>
-        item.id === id ? { ...item, status: 'dropped', hidden: true } : item
-      )
+        item.id === id ? { ...item, status: 'dropped', hidden: true } : item,
+      ),
     );
     if (selectedMediaId === id) setSelectedMediaId(null);
     setUndoToast({ message: `Hidden "${target.title}" forever`, snapshot });
@@ -206,11 +349,14 @@ export default function App() {
   const handleUndo = () => {
     if (!undoToast?.snapshot) return;
     const restored = undoToast.snapshot;
-    setMedia((prev) => prev.map((item) => (item.id === restored.id ? restored : item)));
+    setMedia((prev) =>
+      prev.map((item) => (item.id === restored.id ? restored : item)),
+    );
     setUndoToast(null);
   };
 
   const handleToggleShelf = (mediaId, shelfId) => {
+    if (!requireAuth('Sign in to organize titles into shelves.')) return;
     setMedia((prev) =>
       prev.map((item) => {
         if (item.id !== mediaId) return item;
@@ -221,11 +367,12 @@ export default function App() {
             ? item.shelves.filter((s) => s !== shelfId)
             : [...item.shelves, shelfId],
         };
-      })
+      }),
     );
   };
 
   const handleSetProgress = (id, nextValue) => {
+    if (!requireAuth('Sign in to track your progress.')) return;
     setMedia((prev) =>
       prev.map((item) => {
         if (item.id !== id) return item;
@@ -234,7 +381,8 @@ export default function App() {
           return {
             ...item,
             status:
-              nextValue > 0 && (item.status === 'recommended' || item.status === 'planning')
+              nextValue > 0 &&
+              (item.status === 'recommended' || item.status === 'planning')
                 ? 'in_progress'
                 : item.status,
             progress: { ...item.progress, current: nextValue },
@@ -242,7 +390,10 @@ export default function App() {
         }
 
         const clamped = Math.max(0, Math.min(item.progress.total, nextValue));
-        const se = computeSeasonEpisode(clamped, item.progress.episodesPerSeason);
+        const se = computeSeasonEpisode(
+          clamped,
+          item.progress.episodesPerSeason,
+        );
         const finished = clamped >= item.progress.total;
 
         let nextStatus = item.status;
@@ -264,11 +415,12 @@ export default function App() {
           status: nextStatus,
           progress: { ...item.progress, ...se, current: clamped },
         };
-      })
+      }),
     );
   };
 
   const handleIncrementProgress = (id) => {
+    if (!requireAuth('Sign in to track your progress.')) return;
     const target = media.find((m) => m.id === id);
     if (!target) return;
     const step = target.category === 'movies' ? 15 : 1;
@@ -276,18 +428,25 @@ export default function App() {
   };
 
   const handleRate = (id, rating) => {
+    if (!requireAuth('Sign in to rate titles.')) return;
     setMedia((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, userRating: rating } : item))
+      prev.map((item) =>
+        item.id === id ? { ...item, userRating: rating } : item,
+      ),
     );
   };
 
   const handleUpdatePauseReason = (id, reason) => {
+    if (!requireAuth('Sign in to save pause notes.')) return;
     setMedia((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, pauseReason: reason } : item))
+      prev.map((item) =>
+        item.id === id ? { ...item, pauseReason: reason } : item,
+      ),
     );
   };
 
   const handleAddMedia = (newItem) => {
+    if (!requireAuth('Sign in to add new media to your library.')) return;
     setMedia((prev) => [newItem, ...prev]);
   };
 
@@ -297,34 +456,39 @@ export default function App() {
       prev.map((p) =>
         p.id === postId
           ? {
-            ...p,
-            likedByMe: !p.likedByMe,
-            likes: p.likedByMe ? p.likes - 1 : p.likes + 1,
-          }
-          : p
-      )
+              ...p,
+              likedByMe: !p.likedByMe,
+              likes: p.likedByMe ? p.likes - 1 : p.likes + 1,
+            }
+          : p,
+      ),
     );
   };
 
   const handleAddPostReply = (postId, text) => {
-    if (!currentUser) return;
+    if (!requireAuth('Sign in to reply in Community.')) return;
     setPosts((prev) =>
       prev.map((p) =>
         p.id === postId
           ? {
-            ...p,
-            replies: [
-              ...p.replies,
-              { id: `rep-${Date.now()}`, author: currentUser.name, time: 'Just now', text },
-            ],
-          }
-          : p
-      )
+              ...p,
+              replies: [
+                ...p.replies,
+                {
+                  id: `rep-${Date.now()}`,
+                  author: currentUser.name,
+                  time: 'Just now',
+                  text,
+                },
+              ],
+            }
+          : p,
+      ),
     );
   };
 
   const handleCreatePost = (newPost) => {
-    if (!currentUser) return;
+    if (!requireAuth('Sign in to publish posts in Community.')) return;
     setPosts((prev) => [
       {
         id: `post-${Date.now()}`,
@@ -342,7 +506,8 @@ export default function App() {
   };
 
   const viewTitle = useMemo(() => {
-    if (activeView === 'all') return 'All Library';
+    if (activeView === 'all')
+      return currentUser ? `${currentUser.name}'s Library` : 'Explore Catalog';
     if (activeView.startsWith('cat:')) {
       const catId = activeView.replace('cat:', '');
       return CATEGORIES.find((c) => c.id === catId)?.label || 'Category';
@@ -351,24 +516,28 @@ export default function App() {
       const shelfId = activeView.replace('shelf:', '');
       return shelves.find((s) => s.id === shelfId)?.name || 'Shelf';
     }
-    return 'All Library';
-  }, [activeView, shelves]);
+    return 'Library';
+  }, [activeView, shelves, currentUser]);
 
   const inProgressItems = useMemo(
     () => media.filter((m) => !m.hidden && m.status === 'in_progress'),
-    [media]
+    [media],
   );
 
   const filteredMedia = useMemo(() => {
     return media.filter((item) => {
       if (item.hidden) return false;
-      if (searchQuery && !item.title.toLowerCase().includes(searchQuery.toLowerCase())) {
+      if (
+        searchQuery &&
+        !item.title.toLowerCase().includes(searchQuery.toLowerCase())
+      ) {
         return false;
       }
       if (activeView.startsWith('cat:')) {
         if (item.category !== activeView.replace('cat:', '')) return false;
       } else if (activeView.startsWith('shelf:')) {
-        if (!item.shelves.includes(activeView.replace('shelf:', ''))) return false;
+        if (!item.shelves.includes(activeView.replace('shelf:', '')))
+          return false;
       }
       if (statusFilter !== 'all' && item.status !== statusFilter) {
         return false;
@@ -388,6 +557,10 @@ export default function App() {
         }}
         media={media}
         shelves={shelves}
+        currentUser={currentUser}
+        onOpenAuth={() =>
+          openAuthModal('Sign in to access your personal shelves.')
+        }
         onCreateShelf={handleCreateShelf}
         onResetDemo={handleResetDemo}
         mobileOpen={mobileMenuOpen}
@@ -434,7 +607,7 @@ export default function App() {
                   <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-indigo-500 to-purple-500 flex items-center justify-center text-xs font-bold text-white">
                     {currentUser.initials}
                   </div>
-                  <span className="hidden sm:inline text-xs font-semibold text-slate-200 max-w-[110px] truncate">
+                  <span className="hidden sm:inline text-xs font-semibold text-slate-200 max-w-[120px] truncate">
                     {currentUser.name}
                   </span>
                 </button>
@@ -442,14 +615,18 @@ export default function App() {
                 {profileMenuOpen && (
                   <div className="absolute right-0 mt-2 w-60 rounded-2xl bg-[#161b28] border border-slate-700/90 shadow-2xl p-2 z-30 text-xs">
                     <div className="px-3 py-2 border-b border-slate-800">
-                      <div className="font-bold text-white truncate">{currentUser.name}</div>
-                      <div className="text-slate-400 truncate mt-0.5">{currentUser.email}</div>
+                      <div className="font-bold text-white truncate">
+                        {currentUser.name}
+                      </div>
+                      <div className="text-slate-400 truncate mt-0.5">
+                        {currentUser.email}
+                      </div>
                     </div>
 
                     <button
                       onClick={() => {
                         setProfileMenuOpen(false);
-                        setIsAuthModalOpen(true);
+                        openAuthModal();
                       }}
                       className="w-full mt-1 px-3 py-2 rounded-lg text-left text-slate-200 hover:bg-slate-800 flex items-center gap-2 transition-colors"
                     >
@@ -469,7 +646,7 @@ export default function App() {
               </div>
             ) : (
               <button
-                onClick={() => setIsAuthModalOpen(true)}
+                onClick={() => openAuthModal()}
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white transition-colors"
               >
                 <LogIn className="w-3.5 h-3.5" />
@@ -509,7 +686,9 @@ export default function App() {
               posts={posts}
               media={media}
               currentUser={currentUser}
-              onOpenAuth={() => setIsAuthModalOpen(true)}
+              onOpenAuth={() =>
+                openAuthModal('Sign in to post and reply in Community.')
+              }
               onToggleLike={handleTogglePostLike}
               onAddReply={handleAddPostReply}
               onCreatePost={handleCreatePost}
@@ -517,7 +696,10 @@ export default function App() {
               onOpenDetail={(id) => setSelectedMediaId(id)}
             />
           ) : activeView === 'stats' ? (
-            <QuickStatsView media={media} onOpenDetail={(id) => setSelectedMediaId(id)} />
+            <QuickStatsView
+              media={media}
+              onOpenDetail={(id) => setSelectedMediaId(id)}
+            />
           ) : (
             <>
               {/* Library / Category / Shelf View */}
@@ -525,7 +707,19 @@ export default function App() {
                 <div className="flex items-center justify-between gap-4">
                   <h1 className="text-2xl font-bold text-white">{viewTitle}</h1>
                   <button
-                    onClick={() => setIsAddModalOpen(true)}
+                    onClick={() => {
+                      if (
+                        requireAuth(
+                          'Sign in to add new media to your library.',
+                          () => {
+                            setIsAddModalOpen(true);
+                            return null;
+                          },
+                        )
+                      ) {
+                        setIsAddModalOpen(true);
+                      }
+                    }}
                     className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-sm font-medium text-white transition-colors"
                   >
                     <Plus className="w-4 h-4" />
@@ -533,24 +727,26 @@ export default function App() {
                   </button>
                 </div>
 
-                <div className="flex items-center gap-2 flex-wrap mt-4">
-                  {STATUS_FILTERS.map((st) => {
-                    const active = statusFilter === st.id;
-                    return (
-                      <button
-                        key={st.id}
-                        onClick={() => setStatusFilter(st.id)}
-                        className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors ${
-                          active
-                            ? 'bg-indigo-600 text-white'
-                            : 'bg-[#151924] text-slate-400 hover:text-slate-200 border border-slate-800'
-                        }`}
-                      >
-                        {st.label}
-                      </button>
-                    );
-                  })}
-                </div>
+                {currentUser && (
+                  <div className="flex items-center gap-2 flex-wrap mt-4">
+                    {STATUS_FILTERS.map((st) => {
+                      const active = statusFilter === st.id;
+                      return (
+                        <button
+                          key={st.id}
+                          onClick={() => setStatusFilter(st.id)}
+                          className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                            active
+                              ? 'bg-indigo-600 text-white'
+                              : 'bg-[#151924] text-slate-400 hover:text-slate-200 border border-slate-800'
+                          }`}
+                        >
+                          {st.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               {/* Popular Lists in Category Views */}
@@ -565,19 +761,25 @@ export default function App() {
               )}
 
               {/* Continue Progress Strip */}
-              {activeView === 'all' &&
+              {currentUser &&
+                activeView === 'all' &&
                 statusFilter === 'all' &&
                 !searchQuery &&
                 inProgressItems.length > 0 && (
                   <section>
                     <div className="flex items-center gap-2 mb-3">
                       <Play className="w-4 h-4 text-indigo-400 fill-indigo-400" />
-                      <h2 className="text-base font-semibold text-white">Continue Progress</h2>
+                      <h2 className="text-base font-semibold text-white">
+                        Continue Progress
+                      </h2>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                       {inProgressItems.map((item) => {
-                        const { current, total, unit, season, episode } = item.progress;
-                        const pct = total ? Math.round((current / total) * 100) : null;
+                        const { current, total, unit, season, episode } =
+                          item.progress;
+                        const pct = total
+                          ? Math.round((current / total) * 100)
+                          : null;
                         const label =
                           item.category === 'games'
                             ? `${current} hr. played`
@@ -606,7 +808,9 @@ export default function App() {
                               <div className="text-sm font-semibold text-white truncate">
                                 {item.title}
                               </div>
-                              <div className="text-xs text-slate-400 mt-0.5">{label}</div>
+                              <div className="text-xs text-slate-400 mt-0.5">
+                                {label}
+                              </div>
                               {pct !== null && (
                                 <div className="w-full h-1 rounded-full bg-slate-800 mt-2 overflow-hidden">
                                   <div
@@ -640,13 +844,16 @@ export default function App() {
                       key={item.id}
                       item={item}
                       shelves={shelves}
+                      isGuest={!currentUser}
                       onComplete={handleComplete}
                       onChangeStatus={handleChangeStatus}
                       onDropForever={handleDropForever}
                       onToggleShelf={handleToggleShelf}
                       onIncrementProgress={handleIncrementProgress}
                       onUpdatePauseReason={handleUpdatePauseReason}
-                      onOpenDetail={(mediaItem) => setSelectedMediaId(mediaItem.id)}
+                      onOpenDetail={(mediaItem) =>
+                        setSelectedMediaId(mediaItem.id)
+                      }
                     />
                   ))}
                 </div>
@@ -672,9 +879,10 @@ export default function App() {
 
       {/* Auth Modal */}
       <AuthModal
-        isOpen={isAuthModalOpen}
-        onClose={() => setIsAuthModalOpen(false)}
+        isOpen={Boolean(authPrompt)}
+        onClose={() => setAuthPrompt(null)}
         currentUser={currentUser}
+        reason={authPrompt?.reason}
         onAuthenticate={handleAuthenticate}
       />
 

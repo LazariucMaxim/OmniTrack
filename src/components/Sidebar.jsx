@@ -12,6 +12,7 @@ import {
   Plus,
   X,
   RotateCcw,
+  LogIn,
 } from 'lucide-react';
 import { CATEGORIES } from '../data/mockData';
 
@@ -28,6 +29,8 @@ export default function Sidebar({
   onSelectView,
   media,
   shelves,
+  currentUser,
+  onOpenAuth,
   onCreateShelf,
   onResetDemo,
   mobileOpen,
@@ -106,7 +109,7 @@ export default function Sidebar({
             >
               <span className="flex items-center gap-3">
                 <LayoutGrid className="w-4 h-4" />
-                All Library
+                {currentUser ? 'My Library' : 'Explore Catalog'}
               </span>
               <span className="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">
                 {visibleMedia.length}
@@ -180,59 +183,85 @@ export default function Sidebar({
             </div>
           </div>
 
-          {/* My Shelves */}
-          <div>
-            <div className="px-3 mb-2 flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                My Shelves
-              </span>
+          {/* My Shelves (Authenticated Users Only) */}
+          {currentUser ? (
+            <div>
+              <div className="px-3 mb-2 flex items-center justify-between">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  My Shelves
+                </span>
+                <button
+                  onClick={() => setIsAddingShelf((v) => !v)}
+                  title="Create new shelf"
+                  className="p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-white transition-colors"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              {isAddingShelf && (
+                <form onSubmit={handleShelfSubmit} className="px-2 mb-2">
+                  <input
+                    type="text"
+                    autoFocus
+                    value={newShelfName}
+                    onChange={(e) => setNewShelfName(e.target.value)}
+                    placeholder="Shelf name..."
+                    className="w-full px-2.5 py-1.5 text-xs rounded-lg bg-[#181d2b] border border-indigo-500/50 text-white placeholder-slate-500 focus:outline-none"
+                  />
+                </form>
+              )}
+
+              {shelves.length > 0 ? (
+                <div className="space-y-1">
+                  {shelves.map((shelf) => {
+                    const count = visibleMedia.filter((m) =>
+                      m.shelves.includes(shelf.id),
+                    ).length;
+                    const viewId = `shelf:${shelf.id}`;
+                    return (
+                      <button
+                        key={shelf.id}
+                        onClick={() => handleSelect(viewId)}
+                        className={navItemClass(viewId)}
+                      >
+                        <span className="flex items-center gap-2.5 truncate">
+                          <span
+                            className="w-2.5 h-2.5 rounded-full shrink-0"
+                            style={{ backgroundColor: shelf.color }}
+                          />
+                          <span className="truncate">{shelf.name}</span>
+                        </span>
+                        <span className="text-xs text-slate-500">{count}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="px-3 py-2 text-xs text-slate-500">
+                  No shelves yet. Click{' '}
+                  <span className="text-slate-300 font-semibold">+</span> to
+                  create your first list.
+                </div>
+              )}
+            </div>
+          ) : (
+            <div className="p-3 rounded-xl bg-[#151924] border border-slate-800/80 space-y-2">
+              <div className="text-xs font-semibold text-slate-300">
+                Personal Shelves
+              </div>
+              <p className="text-[11px] text-slate-500 leading-relaxed">
+                Sign in to create custom lists and track your progress.
+              </p>
               <button
-                onClick={() => setIsAddingShelf((v) => !v)}
-                title="Create new shelf"
-                className="p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-white transition-colors"
+                onClick={onOpenAuth}
+                className="w-full py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 hover:text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <LogIn className="w-3.5 h-3.5" />
+                Sign In
               </button>
             </div>
-
-            {isAddingShelf && (
-              <form onSubmit={handleShelfSubmit} className="px-2 mb-2">
-                <input
-                  type="text"
-                  autoFocus
-                  value={newShelfName}
-                  onChange={(e) => setNewShelfName(e.target.value)}
-                  placeholder="Shelf name..."
-                  className="w-full px-2.5 py-1.5 text-xs rounded-lg bg-[#181d2b] border border-indigo-500/50 text-white placeholder-slate-500 focus:outline-none"
-                />
-              </form>
-            )}
-
-            <div className="space-y-1">
-              {shelves.map((shelf) => {
-                const count = visibleMedia.filter((m) =>
-                  m.shelves.includes(shelf.id),
-                ).length;
-                const viewId = `shelf:${shelf.id}`;
-                return (
-                  <button
-                    key={shelf.id}
-                    onClick={() => handleSelect(viewId)}
-                    className={navItemClass(viewId)}
-                  >
-                    <span className="flex items-center gap-2.5 truncate">
-                      <span
-                        className="w-2.5 h-2.5 rounded-full shrink-0"
-                        style={{ backgroundColor: shelf.color }}
-                      />
-                      <span className="truncate">{shelf.name}</span>
-                    </span>
-                    <span className="text-xs text-slate-500">{count}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          )}
         </div>
 
         {/* Footer Reset Demo Button */}

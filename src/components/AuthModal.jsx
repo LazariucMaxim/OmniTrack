@@ -40,8 +40,9 @@ export default function AuthModal({
   onClose,
   currentUser,
   onAuthenticate,
+  reason,
 }) {
-  const [mode, setMode] = useState('signin'); // 'signin' | 'signup'
+  const [mode, setMode] = useState('signin');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('maxim@omnitrack.app');
   const [password, setPassword] = useState('••••••••');
@@ -131,6 +132,14 @@ export default function AuthModal({
             <X className="w-5 h-5" />
           </button>
         </div>
+
+        {/* Context Notice when triggered by a gated action */}
+        {reason && (
+          <div className="px-3.5 py-2.5 rounded-xl bg-indigo-500/15 border border-indigo-500/30 text-xs text-indigo-200 flex items-center gap-2">
+            <Lock className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+            <span>{reason}</span>
+          </div>
+        )}
 
         {/* Mode Tabs */}
         <div className="grid grid-cols-2 p-1 rounded-xl bg-[#181d2b] border border-slate-800 text-xs font-semibold">

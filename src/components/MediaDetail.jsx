@@ -11,6 +11,7 @@ import {
   Layers,
   Infinity as InfinityIcon,
 } from 'lucide-react';
+import StarRating from './StarRating';
 import { generatePosterUrl } from '../utils/posterGenerator';
 
 const STATUS_ACTIONS = [
@@ -22,20 +23,24 @@ const STATUS_ACTIONS = [
 ];
 
 export default function MediaDetail({
-                                      item,
-                                      allMedia,
-                                      shelves,
-                                      onBack,
-                                      onSelectMedia,
-                                      onChangeStatus,
-                                      onComplete,
-                                      onSetProgress,
-                                      onRate,
-                                      onToggleShelf,
-                                      onUpdatePauseReason,
-                                    }) {
-  const [selectedSeason, setSelectedSeason] = useState(item.progress.season || 1);
-  const [customHours, setCustomHours] = useState(String(item.progress.current || 0));
+  item,
+  allMedia,
+  shelves,
+  onBack,
+  onSelectMedia,
+  onChangeStatus,
+  onComplete,
+  onSetProgress,
+  onRate,
+  onToggleShelf,
+  onUpdatePauseReason,
+}) {
+  const [selectedSeason, setSelectedSeason] = useState(
+    item.progress.season || 1,
+  );
+  const [customHours, setCustomHours] = useState(
+    String(item.progress.current || 0),
+  );
 
   useEffect(() => {
     setSelectedSeason(item.progress.season || 1);
@@ -55,8 +60,8 @@ export default function MediaDetail({
   // Calculate episode offset for selected season
   const seasonOffset = isEpisodic
     ? item.progress.episodesPerSeason
-      .slice(0, selectedSeason - 1)
-      .reduce((acc, n) => acc + n, 0)
+        .slice(0, selectedSeason - 1)
+        .reduce((acc, n) => acc + n, 0)
     : 0;
   const episodesInSelectedSeason = isEpisodic
     ? item.progress.episodesPerSeason[selectedSeason - 1] || 0
@@ -65,12 +70,15 @@ export default function MediaDetail({
   const handleEpisodeClick = (epNumber) => {
     const absoluteTarget = seasonOffset + epNumber;
     const nextCurrent =
-      item.progress.current === absoluteTarget ? Math.max(0, absoluteTarget - 1) : absoluteTarget;
+      item.progress.current === absoluteTarget
+        ? Math.max(0, absoluteTarget - 1)
+        : absoluteTarget;
     onSetProgress(item.id, nextCurrent);
   };
 
   const handleChapterClick = (chNumber) => {
-    const nextCurrent = item.progress.current === chNumber ? Math.max(0, chNumber - 1) : chNumber;
+    const nextCurrent =
+      item.progress.current === chNumber ? Math.max(0, chNumber - 1) : chNumber;
     onSetProgress(item.id, nextCurrent);
   };
 
@@ -105,7 +113,10 @@ export default function MediaDetail({
             alt={item.title}
             onError={(e) => {
               e.currentTarget.onerror = null;
-              e.currentTarget.src = generatePosterUrl(item.title, item.category);
+              e.currentTarget.src = generatePosterUrl(
+                item.title,
+                item.category,
+              );
             }}
             className="w-40 sm:w-48 aspect-[2/3] rounded-xl object-cover border border-white/10 shadow-2xl shrink-0 mx-auto md:mx-0"
           />
@@ -121,31 +132,25 @@ export default function MediaDetail({
                 </span>
               </div>
 
-              <h1 className="text-2xl sm:text-3xl font-bold text-white mt-2">{item.title}</h1>
+              <h1 className="text-2xl sm:text-3xl font-bold text-white mt-2">
+                {item.title}
+              </h1>
 
-              <div className="flex items-center gap-4 mt-3">
+              <div className="mt-3 space-y-2.5">
                 <div className="flex items-center gap-1.5 text-amber-400 font-semibold text-sm">
                   <Star className="w-4 h-4 fill-amber-400" />
                   <span>Community: {item.score.toFixed(1)}</span>
                 </div>
 
-                {/* User 1-10 Rating Selector */}
-                <div className="flex items-center gap-2 text-sm">
-                  <span className="text-slate-400">Your Score:</span>
-                  <select
-                    value={item.userRating ?? ''}
-                    onChange={(e) =>
-                      onRate(item.id, e.target.value ? Number(e.target.value) : null)
-                    }
-                    className="px-2.5 py-1 rounded-lg bg-[#181e2c] border border-slate-700 text-slate-100 text-xs font-semibold focus:outline-none focus:border-indigo-500"
-                  >
-                    <option value="">Not rated</option>
-                    {[10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((n) => (
-                      <option key={n} value={n}>
-                        {n} / 10
-                      </option>
-                    ))}
-                  </select>
+                {/* User 1-10 Clickable Star Rating */}
+                <div>
+                  <div className="text-xs font-medium text-slate-400 mb-1">
+                    Your Score:
+                  </div>
+                  <StarRating
+                    value={item.userRating}
+                    onChange={(rating) => onRate(item.id, rating)}
+                  />
                 </div>
               </div>
             </div>
@@ -180,33 +185,37 @@ export default function MediaDetail({
               </div>
 
               {/* My Shelves Quick Toggles */}
-              <div className="flex items-center gap-2 flex-wrap pt-1">
-                <span className="text-xs text-slate-500 inline-flex items-center gap-1 mr-1">
-                  <FolderPlus className="w-3.5 h-3.5" />
-                  Shelves:
-                </span>
-                {shelves.map((shelf) => {
-                  const active = item.shelves.includes(shelf.id);
-                  return (
-                    <button
-                      key={shelf.id}
-                      onClick={() => onToggleShelf(item.id, shelf.id)}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs border transition-colors ${
-                        active
-                          ? 'bg-slate-800 border-indigo-500/60 text-white'
-                          : 'bg-[#151924] border-slate-800 text-slate-400 hover:text-slate-200'
-                      }`}
-                    >
-                      <span
-                        className="w-2 h-2 rounded-full"
-                        style={{ backgroundColor: shelf.color }}
-                      />
-                      {shelf.name}
-                      {active && <Check className="w-3 h-3 text-emerald-400" />}
-                    </button>
-                  );
-                })}
-              </div>
+              {shelves.length > 0 && (
+                <div className="flex items-center gap-2 flex-wrap pt-1">
+                  <span className="text-xs text-slate-500 inline-flex items-center gap-1 mr-1">
+                    <FolderPlus className="w-3.5 h-3.5" />
+                    Shelves:
+                  </span>
+                  {shelves.map((shelf) => {
+                    const active = item.shelves.includes(shelf.id);
+                    return (
+                      <button
+                        key={shelf.id}
+                        onClick={() => onToggleShelf(item.id, shelf.id)}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs border transition-colors ${
+                          active
+                            ? 'bg-slate-800 border-indigo-500/60 text-white'
+                            : 'bg-[#151924] border-slate-800 text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        <span
+                          className="w-2 h-2 rounded-full"
+                          style={{ backgroundColor: shelf.color }}
+                        />
+                        {shelf.name}
+                        {active && (
+                          <Check className="w-3 h-3 text-emerald-400" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -243,7 +252,11 @@ export default function MediaDetail({
                 onClick={() =>
                   onSetProgress(
                     item.id,
-                    Math.max(0, item.progress.current - (item.category === 'movies' ? 15 : 1))
+                    Math.max(
+                      0,
+                      item.progress.current -
+                        (item.category === 'movies' ? 15 : 1),
+                    ),
                   )
                 }
                 className="px-3 py-1.5 rounded-lg bg-[#181d2b] hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-300"
@@ -256,8 +269,9 @@ export default function MediaDetail({
                     item.id,
                     Math.min(
                       item.progress.total,
-                      item.progress.current + (item.category === 'movies' ? 15 : 1)
-                    )
+                      item.progress.current +
+                        (item.category === 'movies' ? 15 : 1),
+                    ),
                   )
                 }
                 className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white"
@@ -277,7 +291,10 @@ export default function MediaDetail({
                   onClick={() =>
                     onSetProgress(
                       item.id,
-                      Math.max(0, Math.round((item.progress.current + delta) * 10) / 10)
+                      Math.max(
+                        0,
+                        Math.round((item.progress.current + delta) * 10) / 10,
+                      ),
                     )
                   }
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
@@ -289,7 +306,10 @@ export default function MediaDetail({
                   {delta > 0 ? `+${delta} hr.` : `${delta} hr.`}
                 </button>
               ))}
-              <form onSubmit={handleCustomHoursSubmit} className="flex items-center gap-1.5 ml-1">
+              <form
+                onSubmit={handleCustomHoursSubmit}
+                className="flex items-center gap-1.5 ml-1"
+              >
                 <input
                   type="number"
                   step="0.5"
@@ -320,7 +340,7 @@ export default function MediaDetail({
                   .reduce((a, b) => a + b, 0);
                 const watchedInSeason = Math.max(
                   0,
-                  Math.min(epCount, item.progress.current - sStart)
+                  Math.min(epCount, item.progress.current - sStart),
                 );
                 const active = selectedSeason === sNum;
 
@@ -409,7 +429,9 @@ export default function MediaDetail({
             <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
               Synopsis
             </h3>
-            <p className="text-sm text-slate-300 leading-relaxed">{item.synopsis}</p>
+            <p className="text-sm text-slate-300 leading-relaxed">
+              {item.synopsis}
+            </p>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-800/80">
@@ -464,8 +486,12 @@ export default function MediaDetail({
                     className="w-11 h-16 rounded-lg object-cover shrink-0"
                   />
                   <div className="min-w-0">
-                    <div className="text-sm font-semibold text-white truncate">{rel.title}</div>
-                    <div className="text-xs text-indigo-400 capitalize mt-0.5">{rel.category}</div>
+                    <div className="text-sm font-semibold text-white truncate">
+                      {rel.title}
+                    </div>
+                    <div className="text-xs text-indigo-400 capitalize mt-0.5">
+                      {rel.category}
+                    </div>
                     <div className="text-[11px] text-slate-500 mt-0.5 capitalize">
                       {rel.status.replace('_', ' ')}
                     </div>

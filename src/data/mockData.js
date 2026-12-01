@@ -56,7 +56,14 @@ const RAW_MEDIA = [
     score: 8.7,
     userRating: 9,
     status: 'in_progress',
-    progress: { season: 2, episode: 3, current: 12, total: 19, unit: 'ep.', episodesPerSeason: [9, 10] },
+    progress: {
+      season: 2,
+      episode: 3,
+      current: 12,
+      total: 19,
+      unit: 'ep.',
+      episodesPerSeason: [9, 10],
+    },
     shelves: ['shelf-scifi', 'shelf-weekend'],
     hidden: false,
     pauseReason: '',
@@ -78,7 +85,14 @@ const RAW_MEDIA = [
     score: 8.6,
     userRating: 9,
     status: 'completed',
-    progress: { season: 1, episode: 10, current: 10, total: 10, unit: 'ep.', episodesPerSeason: [10] },
+    progress: {
+      season: 1,
+      episode: 10,
+      current: 10,
+      total: 10,
+      unit: 'ep.',
+      episodesPerSeason: [10],
+    },
     shelves: ['shelf-favorites'],
     hidden: false,
     pauseReason: '',
@@ -125,7 +139,8 @@ const RAW_MEDIA = [
     progress: { current: 68, total: null, unit: 'hr.' },
     shelves: ['shelf-weekend'],
     hidden: false,
-    pauseReason: 'Glitchy section, waiting for weekend to start Phantom Liberty DLC',
+    pauseReason:
+      'Glitchy section, waiting for weekend to start Phantom Liberty DLC',
     director: 'CD Projekt Red',
     cast: ['Keanu Reeves', 'Idris Elba', 'Cherami Leigh'],
     genres: ['RPG', 'Cyberpunk', 'Open World'],
@@ -166,7 +181,14 @@ const RAW_MEDIA = [
     score: 8.8,
     userRating: null,
     status: 'recommended',
-    progress: { season: 1, episode: 1, current: 0, total: 9, unit: 'ep.', episodesPerSeason: [9] },
+    progress: {
+      season: 1,
+      episode: 1,
+      current: 0,
+      total: 9,
+      unit: 'ep.',
+      episodesPerSeason: [9],
+    },
     shelves: [],
     hidden: false,
     pauseReason: '',
@@ -188,7 +210,14 @@ const RAW_MEDIA = [
     score: 9.1,
     userRating: 10,
     status: 'in_progress',
-    progress: { season: 4, episode: 8, current: 67, total: 89, unit: 'ep.', episodesPerSeason: [25, 12, 22, 30] },
+    progress: {
+      season: 4,
+      episode: 8,
+      current: 67,
+      total: 89,
+      unit: 'ep.',
+      episodesPerSeason: [25, 12, 22, 30],
+    },
     shelves: [],
     hidden: false,
     pauseReason: '',
@@ -298,7 +327,14 @@ const RAW_MEDIA = [
     score: 8.8,
     userRating: 9,
     status: 'planning',
-    progress: { season: 1, episode: 1, current: 0, total: 26, unit: 'ep.', episodesPerSeason: [10, 8, 8] },
+    progress: {
+      season: 1,
+      episode: 1,
+      current: 0,
+      total: 26,
+      unit: 'ep.',
+      episodesPerSeason: [10, 8, 8],
+    },
     shelves: ['shelf-scifi'],
     hidden: false,
     pauseReason: '',
@@ -320,7 +356,14 @@ const RAW_MEDIA = [
     score: 9.1,
     userRating: 10,
     status: 'completed',
-    progress: { season: 1, episode: 24, current: 24, total: 24, unit: 'ep.', episodesPerSeason: [24] },
+    progress: {
+      season: 1,
+      episode: 24,
+      current: 24,
+      total: 24,
+      unit: 'ep.',
+      episodesPerSeason: [24],
+    },
     shelves: ['shelf-scifi', 'shelf-favorites'],
     hidden: false,
     pauseReason: '',
@@ -477,3 +520,149 @@ export const TASTE_TWINS = [
   { id: 'twin-2', name: 'Marcus Vance', initials: 'MV', match: 89 },
   { id: 'twin-3', name: 'Elena Rostova', initials: 'ER', match: 85 },
 ];
+
+function cloneMediaList(list) {
+  return list.map((item) => ({
+    ...item,
+    shelves: [...(item.shelves || [])],
+    cast: [...(item.cast || [])],
+    genres: [...(item.genres || [])],
+    relatedIds: [...(item.relatedIds || [])],
+    progress: {
+      ...item.progress,
+      ...(item.progress.episodesPerSeason
+        ? { episodesPerSeason: [...item.progress.episodesPerSeason] }
+        : {}),
+    },
+  }));
+}
+
+export function buildCleanCatalogMedia() {
+  return cloneMediaList(INITIAL_MEDIA).map((item) => ({
+    ...item,
+    status: 'recommended',
+    userRating: null,
+    shelves: [],
+    hidden: false,
+    pauseReason: '',
+    progress: {
+      ...item.progress,
+      current: 0,
+      ...(item.progress.season ? { season: 1, episode: 1 } : {}),
+    },
+  }));
+}
+
+export function getPresetLibraryForUser(userId) {
+  if (userId === 'usr-1') {
+    return {
+      shelves: INITIAL_SHELVES.map((s) => ({ ...s })),
+      media: cloneMediaList(INITIAL_MEDIA),
+    };
+  }
+
+  if (userId === 'usr-2') {
+    return {
+      shelves: [
+        {
+          id: 'shelf-alex-1',
+          name: 'Villeneuve Filmography',
+          color: '#6366f1',
+        },
+        { id: 'shelf-alex-2', name: '100+ Hour RPGs', color: '#10b981' },
+      ],
+      media: buildCleanCatalogMedia().map((item) => {
+        if (item.id === 'm-1') {
+          return {
+            ...item,
+            status: 'completed',
+            userRating: 10,
+            shelves: ['shelf-alex-1'],
+            progress: { ...item.progress, current: 166 },
+          };
+        }
+        if (item.id === 'm-12') {
+          return {
+            ...item,
+            status: 'completed',
+            userRating: 9,
+            shelves: ['shelf-alex-1'],
+            progress: { ...item.progress, current: 169 },
+          };
+        }
+        if (item.id === 'm-10') {
+          return {
+            ...item,
+            status: 'in_progress',
+            userRating: 10,
+            shelves: ['shelf-alex-2'],
+            progress: { ...item.progress, current: 142 },
+          };
+        }
+        if (item.id === 'm-15') {
+          return {
+            ...item,
+            status: 'in_progress',
+            userRating: 9,
+            shelves: ['shelf-alex-2'],
+            progress: { ...item.progress, current: 84 },
+          };
+        }
+        return item;
+      }),
+    };
+  }
+
+  if (userId === 'usr-3') {
+    return {
+      shelves: [
+        { id: 'shelf-elena-1', name: 'Neon & Neo-Noir', color: '#ec4899' },
+        { id: 'shelf-elena-2', name: 'Top Anime Picks', color: '#06b6d4' },
+      ],
+      media: buildCleanCatalogMedia().map((item) => {
+        if (item.id === 'm-6') {
+          return {
+            ...item,
+            status: 'completed',
+            userRating: 9,
+            shelves: ['shelf-elena-1'],
+            progress: { ...item.progress, current: 164 },
+          };
+        }
+        if (item.id === 'm-3') {
+          return {
+            ...item,
+            status: 'completed',
+            userRating: 10,
+            shelves: ['shelf-elena-1', 'shelf-elena-2'],
+            progress: { ...item.progress, season: 1, episode: 10, current: 10 },
+          };
+        }
+        if (item.id === 'm-14') {
+          return {
+            ...item,
+            status: 'completed',
+            userRating: 10,
+            shelves: ['shelf-elena-2'],
+            progress: { ...item.progress, season: 1, episode: 24, current: 24 },
+          };
+        }
+        if (item.id === 'm-13') {
+          return {
+            ...item,
+            status: 'in_progress',
+            userRating: 9,
+            shelves: ['shelf-elena-1'],
+            progress: { ...item.progress, season: 2, episode: 4, current: 14 },
+          };
+        }
+        return item;
+      }),
+    };
+  }
+
+  return {
+    shelves: [],
+    media: buildCleanCatalogMedia(),
+  };
+}

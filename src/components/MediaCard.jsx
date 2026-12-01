@@ -10,16 +10,17 @@ const QUICK_STATUS_OPTIONS = [
 ];
 
 export default function MediaCard({
-  item,
-  shelves,
-  onComplete,
-  onChangeStatus,
-  onDropForever,
-  onToggleShelf,
-  onIncrementProgress,
-  onUpdatePauseReason,
-  onOpenDetail,
-}) {
+                                    item,
+                                    shelves,
+                                    isGuest = false,
+                                    onComplete,
+                                    onChangeStatus,
+                                    onDropForever,
+                                    onToggleShelf,
+                                    onIncrementProgress,
+                                    onUpdatePauseReason,
+                                    onOpenDetail,
+                                  }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [askingPauseReason, setAskingPauseReason] = useState(false);
   const [pauseDraft, setPauseDraft] = useState(item.pauseReason || '');
@@ -138,6 +139,10 @@ export default function MediaCard({
             type="button"
             onClick={(e) => {
               e.stopPropagation();
+              if (isGuest) {
+                onChangeStatus(item.id, 'planning');
+                return;
+              }
               setMenuOpen((prev) => !prev);
             }}
             title="Change status or add to shelf"

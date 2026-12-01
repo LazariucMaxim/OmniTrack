@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Search, Bell, Plus, Menu, RotateCcw, Play } from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import MediaCard from './components/MediaCard';
@@ -15,7 +15,22 @@ import {
   STATUS_FILTERS,
 } from './data/mockData';
 
+const STORAGE_KEYS = {
+  media: 'omnitrack_media_v1',
+  shelves: 'omnitrack_shelves_v1',
+  posts: 'omnitrack_posts_v1',
+};
+
 const SHELF_COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#06b6d4'];
+
+function loadFromStorage(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 function computeSeasonEpisode(totalWatched, episodesPerSeason) {
   if (!episodesPerSeason || episodesPerSeason.length === 0) return {};
@@ -32,9 +47,15 @@ function computeSeasonEpisode(totalWatched, episodesPerSeason) {
 }
 
 export default function App() {
-  const [media, setMedia] = useState(INITIAL_MEDIA);
-  const [shelves, setShelves] = useState(INITIAL_SHELVES);
-  const [posts, setPosts] = useState(COMMUNITY_POSTS);
+  const [media, setMedia] = useState(() =>
+    loadFromStorage(STORAGE_KEYS.media, INITIAL_MEDIA),
+  );
+  const [shelves, setShelves] = useState(() =>
+    loadFromStorage(STORAGE_KEYS.shelves, INITIAL_SHELVES),
+  );
+  const [posts, setPosts] = useState(() =>
+    loadFromStorage(STORAGE_KEYS.posts, COMMUNITY_POSTS),
+  );
 
   const [activeView, setActiveView] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -43,6 +64,28 @@ export default function App() {
   const [undoToast, setUndoToast] = useState(null);
   const [selectedMediaId, setSelectedMediaId] = useState(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.media, JSON.stringify(media));
+  }, [media]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.shelves, JSON.stringify(shelves));
+  }, [shelves]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.posts, JSON.stringify(posts));
+  }, [posts]);
+
+  const handleResetDemo = () => {
+    Object.values(STORAGE_KEYS).forEach((k) => localStorage.removeItem(k));
+    setMedia(INITIAL_MEDIA);
+    setShelves(INITIAL_SHELVES);
+    setPosts(COMMUNITY_POSTS);
+    setSelectedMediaId(null);
+    setActiveView('all');
+    setStatusFilter('all');
+  };
 
   const selectedMedia = useMemo(
     () => media.find((m) => m.id === selectedMediaId) || null,
@@ -295,7 +338,7 @@ export default function App() {
   }, [media, activeView, statusFilter, searchQuery]);
 
   return (
-    <div className="min-h-screen bg-[#0b0d12] text-slate-100 flex">
+    <div className="min-h-screen bg-[#0b0d12] text-slate-100 flex items-start">
       <Sidebar
         activeView={activeView}
         onSelectView={(v) => {
@@ -306,13 +349,14 @@ export default function App() {
         media={media}
         shelves={shelves}
         onCreateShelf={handleCreateShelf}
+        onResetDemo={handleResetDemo}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
 
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Search Header */}
-        <header className="h-16 px-4 lg:px-8 border-b border-slate-800/80 bg-[#0b0d12]/90 backdrop-blur flex items-center justify-between gap-4 sticky top-0 z-20">
+        <header className="h-16 lg:h-20 lg:pt-2 px-4 lg:px-8 border-b border-slate-800/80 lg:border-b-0 bg-[#0b0d12]/85 backdrop-blur-md flex items-center justify-between gap-4 sticky top-0 z-20">
           <div className="flex items-center gap-3 flex-1 max-w-xl">
             <button
               onClick={() => setMobileMenuOpen(true)}

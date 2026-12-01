@@ -11,6 +11,7 @@ import {
   Gamepad2,
   Plus,
   X,
+  RotateCcw,
 } from 'lucide-react';
 import { CATEGORIES } from '../data/mockData';
 
@@ -28,6 +29,7 @@ export default function Sidebar({
   media,
   shelves,
   onCreateShelf,
+  onResetDemo,
   mobileOpen,
   onCloseMobile,
 }) {
@@ -70,7 +72,7 @@ export default function Sidebar({
       )}
 
       <aside
-        className={`fixed lg:static inset-y-0 left-0 z-40 w-64 bg-[#10131c] border-r border-slate-800/80 flex flex-col transition-transform duration-200 ${
+        className={`fixed inset-y-0 left-0 z-40 w-64 bg-[#10131c] border-r border-slate-800/80 flex flex-col transition-transform duration-200 lg:sticky lg:top-4 lg:h-[calc(100vh-2rem)] lg:my-4 lg:ml-4 lg:shrink-0 lg:rounded-2xl lg:border lg:border-slate-800/90 lg:shadow-2xl lg:shadow-black/40 lg:overflow-hidden ${
           mobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
       >
@@ -231,6 +233,17 @@ export default function Sidebar({
               })}
             </div>
           </div>
+        </div>
+
+        {/* Footer Reset Demo Button */}
+        <div className="p-3 border-t border-slate-800/80">
+          <button
+            onClick={onResetDemo}
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs text-slate-500 hover:text-slate-300 hover:bg-slate-800/60 transition-colors"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            Reset Demo Data
+          </button>
         </div>
       </aside>
     </>

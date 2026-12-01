@@ -272,3 +272,69 @@ export const INITIAL_MEDIA = RAW_MEDIA.map((item) => ({
   ...item,
   poster: item.posterUrl || generatePosterUrl(item.title, item.category),
 }));
+
+export const COMMUNITY_POSTS = [
+  {
+    id: 'post-1',
+    author: 'Alex Mercer',
+    avatarInitials: 'AM',
+    tasteMatch: 92,
+    mediaId: 'm-1',
+    mediaTitle: 'Dune: Part Two',
+    category: 'movies',
+    statusLabel: 'Completed • 10/10',
+    createdAt: '2h ago',
+    text: 'The sound design during the sandworm sequence genuinely rattled my desk. Denis Villeneuve paced the political tension with surgical precision.',
+    spoiler:
+      'Paul drinking the Water of Life and embracing his Harkonnen lineage completely shifts the tone of the final act.',
+    likes: 24,
+    likedByMe: false,
+    replies: [
+      {
+        id: 'rep-1',
+        author: 'Sarah Chen',
+        time: '1h ago',
+        text: 'Absolutely! The black-and-white Giedi Prime arena sequence is pure cinema.',
+      },
+    ],
+  },
+  {
+    id: 'post-2',
+    author: 'Elena Rostova',
+    avatarInitials: 'ER',
+    tasteMatch: 85,
+    mediaId: 'm-6',
+    mediaTitle: 'Blade Runner 2049',
+    category: 'movies',
+    statusLabel: 'Completed • 9/10',
+    createdAt: '5h ago',
+    text: 'Every single frame looks like an oil painting. If you enjoyed Dune and slow-burn neo-noir mysteries, do not skip this one.',
+    spoiler: '',
+    likes: 19,
+    likedByMe: false,
+    replies: [],
+  },
+  {
+    id: 'post-3',
+    author: 'Marcus Vance',
+    avatarInitials: 'MV',
+    tasteMatch: 89,
+    mediaId: 'm-4',
+    mediaTitle: 'Project Hail Mary',
+    category: 'books',
+    statusLabel: 'In Progress • Ch. 22/30',
+    createdAt: '1d ago',
+    text: 'Chapter 16 completely recontextualizes the entire mission. Easily the best hard sci-fi page-turner since The Martian.',
+    spoiler:
+      'Rocky communicating through musical chords is one of the smartest first-contact concepts in modern sci-fi.',
+    likes: 31,
+    likedByMe: false,
+    replies: [],
+  },
+];
+
+export const TASTE_TWINS = [
+  { id: 'twin-1', name: 'Alex Mercer', initials: 'AM', match: 92 },
+  { id: 'twin-2', name: 'Marcus Vance', initials: 'MV', match: 89 },
+  { id: 'twin-3', name: 'Elena Rostova', initials: 'ER', match: 85 },
+];

@@ -4,8 +4,11 @@ import Sidebar from './components/Sidebar';
 import MediaCard from './components/MediaCard';
 import MediaDetail from './components/MediaDetail';
 import AddMediaModal from './components/AddMediaModal';
+import UnfinishedHub from './components/UnfinishedHub';
+import CommunityView from './components/CommunityView';
 import {
   CATEGORIES,
+  COMMUNITY_POSTS,
   INITIAL_MEDIA,
   INITIAL_SHELVES,
   STATUS_FILTERS,
@@ -30,6 +33,8 @@ function computeSeasonEpisode(totalWatched, episodesPerSeason) {
 export default function App() {
   const [media, setMedia] = useState(INITIAL_MEDIA);
   const [shelves, setShelves] = useState(INITIAL_SHELVES);
+  const [posts, setPosts] = useState(COMMUNITY_POSTS);
+
   const [activeView, setActiveView] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -40,7 +45,7 @@ export default function App() {
 
   const selectedMedia = useMemo(
     () => media.find((m) => m.id === selectedMediaId) || null,
-    [media, selectedMediaId],
+    [media, selectedMediaId]
   );
 
   const handleCreateShelf = (name) => {
@@ -57,28 +62,23 @@ export default function App() {
       prev.map((item) => {
         if (item.id !== id) return item;
         const nextCurrent = item.progress.total ?? item.progress.current;
-        const se = computeSeasonEpisode(
-          nextCurrent,
-          item.progress.episodesPerSeason,
-        );
+        const se = computeSeasonEpisode(nextCurrent, item.progress.episodesPerSeason);
         return {
           ...item,
+          hidden: false,
           status: 'completed',
           progress: { ...item.progress, ...se, current: nextCurrent },
         };
-      }),
+      })
     );
-    setUndoToast({
-      message: `Marked "${target.title}" as Completed`,
-      snapshot,
-    });
+    setUndoToast({ message: `Marked "${target.title}" as Completed`, snapshot });
   };
 
   const handleChangeStatus = (id, nextStatus) => {
     setMedia((prev) =>
       prev.map((item) =>
-        item.id === id ? { ...item, status: nextStatus } : item,
-      ),
+        item.id === id ? { ...item, hidden: false, status: nextStatus } : item
+      )
     );
   };
 
@@ -89,8 +89,8 @@ export default function App() {
     const snapshot = { ...target, progress: { ...target.progress } };
     setMedia((prev) =>
       prev.map((item) =>
-        item.id === id ? { ...item, status: 'dropped', hidden: true } : item,
-      ),
+        item.id === id ? { ...item, status: 'dropped', hidden: true } : item
+      )
     );
     if (selectedMediaId === id) setSelectedMediaId(null);
     setUndoToast({ message: `Hidden "${target.title}" forever`, snapshot });
@@ -99,9 +99,7 @@ export default function App() {
   const handleUndo = () => {
     if (!undoToast?.snapshot) return;
     const restored = undoToast.snapshot;
-    setMedia((prev) =>
-      prev.map((item) => (item.id === restored.id ? restored : item)),
-    );
+    setMedia((prev) => prev.map((item) => (item.id === restored.id ? restored : item)));
     setUndoToast(null);
   };
 
@@ -116,11 +114,10 @@ export default function App() {
             ? item.shelves.filter((s) => s !== shelfId)
             : [...item.shelves, shelfId],
         };
-      }),
+      })
     );
   };
 
-  // Set exact progress value (used by episode grid, chapter grid, and game hours)
   const handleSetProgress = (id, nextValue) => {
     setMedia((prev) =>
       prev.map((item) => {
@@ -130,8 +127,7 @@ export default function App() {
           return {
             ...item,
             status:
-              nextValue > 0 &&
-              (item.status === 'recommended' || item.status === 'planning')
+              nextValue > 0 && (item.status === 'recommended' || item.status === 'planning')
                 ? 'in_progress'
                 : item.status,
             progress: { ...item.progress, current: nextValue },
@@ -139,10 +135,7 @@ export default function App() {
         }
 
         const clamped = Math.max(0, Math.min(item.progress.total, nextValue));
-        const se = computeSeasonEpisode(
-          clamped,
-          item.progress.episodesPerSeason,
-        );
+        const se = computeSeasonEpisode(clamped, item.progress.episodesPerSeason);
         const finished = clamped >= item.progress.total;
 
         let nextStatus = item.status;
@@ -164,7 +157,7 @@ export default function App() {
           status: nextStatus,
           progress: { ...item.progress, ...se, current: clamped },
         };
-      }),
+      })
     );
   };
 
@@ -177,17 +170,13 @@ export default function App() {
 
   const handleRate = (id, rating) => {
     setMedia((prev) =>
-      prev.map((item) =>
-        item.id === id ? { ...item, userRating: rating } : item,
-      ),
+      prev.map((item) => (item.id === id ? { ...item, userRating: rating } : item))
     );
   };
 
   const handleUpdatePauseReason = (id, reason) => {
     setMedia((prev) =>
-      prev.map((item) =>
-        item.id === id ? { ...item, pauseReason: reason } : item,
-      ),
+      prev.map((item) => (item.id === id ? { ...item, pauseReason: reason } : item))
     );
   };
 
@@ -195,11 +184,57 @@ export default function App() {
     setMedia((prev) => [newItem, ...prev]);
   };
 
+  // Community Handlers
+  const handleTogglePostLike = (postId) => {
+    setPosts((prev) =>
+      prev.map((p) =>
+        p.id === postId
+          ? {
+            ...p,
+            likedByMe: !p.likedByMe,
+            likes: p.likedByMe ? p.likes - 1 : p.likes + 1,
+          }
+          : p
+      )
+    );
+  };
+
+  const handleAddPostReply = (postId, text) => {
+    setPosts((prev) =>
+      prev.map((p) =>
+        p.id === postId
+          ? {
+            ...p,
+            replies: [
+              ...p.replies,
+              { id: `rep-${Date.now()}`, author: 'You', time: 'Just now', text },
+            ],
+          }
+          : p
+      )
+    );
+  };
+
+  const handleCreatePost = (newPost) => {
+    setPosts((prev) => [
+      {
+        id: `post-${Date.now()}`,
+        author: 'You',
+        avatarInitials: 'ML',
+        tasteMatch: 100,
+        createdAt: 'Just now',
+        likes: 1,
+        likedByMe: true,
+        replies: [],
+        ...newPost,
+      },
+      ...prev,
+    ]);
+  };
+
   const viewTitle = useMemo(() => {
     if (activeView === 'all') return 'All Library';
     if (activeView === 'stats') return 'Quick Stats';
-    if (activeView === 'unfinished') return 'Unfinished Hub';
-    if (activeView === 'community') return 'Community';
     if (activeView.startsWith('cat:')) {
       const catId = activeView.replace('cat:', '');
       return CATEGORIES.find((c) => c.id === catId)?.label || 'Category';
@@ -213,28 +248,20 @@ export default function App() {
 
   const inProgressItems = useMemo(
     () => media.filter((m) => !m.hidden && m.status === 'in_progress'),
-    [media],
+    [media]
   );
 
   const filteredMedia = useMemo(() => {
     return media.filter((item) => {
       if (item.hidden) return false;
-      if (
-        searchQuery &&
-        !item.title.toLowerCase().includes(searchQuery.toLowerCase())
-      ) {
+      if (searchQuery && !item.title.toLowerCase().includes(searchQuery.toLowerCase())) {
         return false;
       }
-      if (activeView === 'unfinished') {
-        if (item.status !== 'in_progress' && item.status !== 'on_hold')
-          return false;
-      } else if (activeView.startsWith('cat:')) {
+      if (activeView.startsWith('cat:')) {
         if (item.category !== activeView.replace('cat:', '')) return false;
       } else if (activeView.startsWith('shelf:')) {
-        if (!item.shelves.includes(activeView.replace('shelf:', '')))
-          return false;
+        if (!item.shelves.includes(activeView.replace('shelf:', ''))) return false;
       }
-
       if (statusFilter !== 'all' && item.status !== statusFilter) {
         return false;
       }
@@ -310,9 +337,28 @@ export default function App() {
               onToggleShelf={handleToggleShelf}
               onUpdatePauseReason={handleUpdatePauseReason}
             />
+          ) : activeView === 'unfinished' ? (
+            <UnfinishedHub
+              media={media}
+              onChangeStatus={handleChangeStatus}
+              onComplete={handleComplete}
+              onIncrementProgress={handleIncrementProgress}
+              onUpdatePauseReason={handleUpdatePauseReason}
+              onOpenDetail={(id) => setSelectedMediaId(id)}
+            />
+          ) : activeView === 'community' ? (
+            <CommunityView
+              posts={posts}
+              media={media}
+              onToggleLike={handleTogglePostLike}
+              onAddReply={handleAddPostReply}
+              onCreatePost={handleCreatePost}
+              onQuickPlanMedia={(id) => handleChangeStatus(id, 'planning')}
+              onOpenDetail={(id) => setSelectedMediaId(id)}
+            />
           ) : (
             <>
-              {/* Header & Status Filter Pills */}
+              {/* Library / Category / Shelf View */}
               <div>
                 <div className="flex items-center justify-between gap-4">
                   <h1 className="text-2xl font-bold text-white">{viewTitle}</h1>
@@ -353,17 +399,12 @@ export default function App() {
                   <section>
                     <div className="flex items-center gap-2 mb-3">
                       <Play className="w-4 h-4 text-indigo-400 fill-indigo-400" />
-                      <h2 className="text-base font-semibold text-white">
-                        Continue Progress
-                      </h2>
+                      <h2 className="text-base font-semibold text-white">Continue Progress</h2>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                       {inProgressItems.map((item) => {
-                        const { current, total, unit, season, episode } =
-                          item.progress;
-                        const pct = total
-                          ? Math.round((current / total) * 100)
-                          : null;
+                        const { current, total, unit, season, episode } = item.progress;
+                        const pct = total ? Math.round((current / total) * 100) : null;
                         const label =
                           item.category === 'games'
                             ? `${current} hr. played`
@@ -392,9 +433,7 @@ export default function App() {
                               <div className="text-sm font-semibold text-white truncate">
                                 {item.title}
                               </div>
-                              <div className="text-xs text-slate-400 mt-0.5">
-                                {label}
-                              </div>
+                              <div className="text-xs text-slate-400 mt-0.5">{label}</div>
                               {pct !== null && (
                                 <div className="w-full h-1 rounded-full bg-slate-800 mt-2 overflow-hidden">
                                   <div
@@ -434,9 +473,7 @@ export default function App() {
                       onToggleShelf={handleToggleShelf}
                       onIncrementProgress={handleIncrementProgress}
                       onUpdatePauseReason={handleUpdatePauseReason}
-                      onOpenDetail={(mediaItem) =>
-                        setSelectedMediaId(mediaItem.id)
-                      }
+                      onOpenDetail={(mediaItem) => setSelectedMediaId(mediaItem.id)}
                     />
                   ))}
                 </div>

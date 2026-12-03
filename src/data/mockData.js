@@ -102,7 +102,7 @@ const RAW_MEDIA = [
     synopsis:
       'Paul Atreides unites with Chani and the Fremen while seeking revenge against the conspirators who destroyed his family.',
     relatedIds: ['m-11'],
-    posterUrl: '',
+    posterUrl: 'https://image.tmdb.org/t/p/w500/1pdfLvkbY9ohJlCjQH2CZjjYVvJ.jpg',
   },
   {
     id: 'm-2',
@@ -131,7 +131,7 @@ const RAW_MEDIA = [
     synopsis:
       'Mark leads a team of office workers whose memories have been surgically divided between their work and personal lives.',
     relatedIds: [],
-    posterUrl: '',
+    posterUrl: 'https://image.tmdb.org/t/p/w500/pPHpeI2X1qEd1CS1SeyrdhZ4qnT.jpg',
   },
   {
     id: 'm-3',
@@ -160,7 +160,7 @@ const RAW_MEDIA = [
     synopsis:
       'A street kid trying to survive in a technology and body modification-obsessed city of the future becomes an edgerunner.',
     relatedIds: ['m-5'],
-    posterUrl: '',
+    posterUrl: 'https://image.tmdb.org/t/p/w500/7jSWOc6jWSw5hZ78HB8Hw3pJxuk.jpg',
   },
   {
     id: 'm-4',
@@ -182,7 +182,7 @@ const RAW_MEDIA = [
     synopsis:
       'Ryland Grace wakes up from a coma on a spaceship light-years from Earth with no memory and a mission to save humanity.',
     relatedIds: [],
-    posterUrl: '',
+    posterUrl: 'https://covers.openlibrary.org/b/isbn/9780593135204-L.jpg',
   },
   {
     id: 'm-5',
@@ -205,7 +205,8 @@ const RAW_MEDIA = [
     synopsis:
       'An open-world, action-adventure RPG set in the megalopolis of Night City, where you play as a cyberpunk mercenary.',
     relatedIds: ['m-3'],
-    posterUrl: '',
+    posterUrl:
+      'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1091500/library_600x900.jpg',
   },
   {
     id: 'm-6',
@@ -227,7 +228,7 @@ const RAW_MEDIA = [
     synopsis:
       'Young Blade Runner K’s discovery of a long-buried secret leads him to track down former Blade Runner Rick Deckard.',
     relatedIds: [],
-    posterUrl: '',
+    posterUrl: 'https://image.tmdb.org/t/p/w500/gajva2L0rPYkEWjzgFlBXCAVBE5.jpg',
   },
   {
     id: 'm-7',
@@ -256,7 +257,7 @@ const RAW_MEDIA = [
     synopsis:
       'After a global pandemic destroys civilization, a hardened survivor takes charge of a 14-year-old girl.',
     relatedIds: [],
-    posterUrl: '',
+    posterUrl: 'https://image.tmdb.org/t/p/w500/uKvVjHNqB5VmOrdxqAt2F7J78ED.jpg',
   },
   {
     id: 'm-8',
@@ -285,7 +286,7 @@ const RAW_MEDIA = [
     synopsis:
       'After his hometown is destroyed, young Eren Yeager vows to cleanse the earth of the giant humanoid Titans.',
     relatedIds: [],
-    posterUrl: '',
+    posterUrl: 'https://image.tmdb.org/t/p/w500/hTP1DtLGFamjfu8WqjnuQdP1n4i.jpg',
   },
   {
     id: 'm-9',
@@ -307,7 +308,7 @@ const RAW_MEDIA = [
     synopsis:
       'A secret military project sends signals into space to establish contact with aliens on the brink of destruction.',
     relatedIds: [],
-    posterUrl: '',
+    posterUrl: 'https://covers.openlibrary.org/b/isbn/9780765382030-L.jpg',
   },
   {
     id: 'm-10',
@@ -329,7 +330,8 @@ const RAW_MEDIA = [
     synopsis:
       'You are Geralt of Rivia, mercenary monster slayer, searching for Ciri — the Child of Prophecy.',
     relatedIds: [],
-    posterUrl: '',
+    posterUrl:
+      'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/292030/library_600x900.jpg',
   },
   {
     id: 'm-11',
@@ -351,7 +353,7 @@ const RAW_MEDIA = [
     synopsis:
       'Set on the desert planet Arrakis, Dune tells the story of young Paul Atreides, heir to a noble family ruling an inhospitable world.',
     relatedIds: ['m-1'],
-    posterUrl: '',
+    posterUrl: 'https://covers.openlibrary.org/b/isbn/9780441172719-L.jpg',
   },
   {
     id: 'm-12',
@@ -373,7 +375,7 @@ const RAW_MEDIA = [
     synopsis:
       'When Earth becomes uninhabitable in the future, a farmer and ex-NASA pilot is tasked to pilot a spacecraft through a wormhole.',
     relatedIds: [],
-    posterUrl: '',
+    posterUrl: 'https://image.tmdb.org/t/p/w500/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg',
   },
   {
     id: 'm-13',
@@ -402,7 +404,7 @@ const RAW_MEDIA = [
     synopsis:
       'A family saga with a supernatural twist, set in a German town where the disappearance of two young children exposes double lives.',
     relatedIds: [],
-    posterUrl: '',
+    posterUrl: 'https://image.tmdb.org/t/p/w500/apbrbWs8M9lyOpJYU5WXrpFbk1Z.jpg',
   },
   {
     id: 'm-14',
@@ -431,7 +433,7 @@ const RAW_MEDIA = [
     synopsis:
       'After discovering time travel, a university student and his colleagues must use their knowledge to stop an evil organization.',
     relatedIds: [],
-    posterUrl: '',
+    posterUrl: 'https://cdn.myanimelist.net/images/anime/5/73199.jpg',
   },
   {
     id: 'm-15',
@@ -453,14 +455,19 @@ const RAW_MEDIA = [
     synopsis:
       'Rise, Tarnished, and be guided by grace to brandish the power of the Elden Ring and become an Elden Lord in the Lands Between.',
     relatedIds: [],
-    posterUrl: '',
+    posterUrl:
+      'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/1245620/library_600x900.jpg',
   },
 ];
 
-export const INITIAL_MEDIA = RAW_MEDIA.map((item) => ({
-  ...item,
-  poster: item.posterUrl || generatePosterUrl(item.title, item.category),
-}));
+export const INITIAL_MEDIA = RAW_MEDIA.map((item) => {
+  const fallbackPoster = generatePosterUrl(item.title, item.category);
+  return {
+    ...item,
+    fallbackPoster,
+    poster: item.posterUrl || fallbackPoster,
+  };
+});
 
 export const POPULAR_LISTS = [
   {
